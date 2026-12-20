@@ -1,0 +1,13 @@
+{
+  "title": "Untitled",
+  "file": "Untitled",
+  "w": 1920, "h": 1080, "fps": 60, "dur": 10,
+  "bpm": 120, "offset": 0,
+  "scripts": ["look.js", "film.js"],
+  "fonts": [],
+  "images": {},
+  "clips": {},
+  "sound": "audio/film.wav",
+  "shots": [["1", 0, "opening"]],
+  "cuts": []
+}

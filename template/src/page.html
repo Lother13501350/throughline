@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><title>film</title>
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style>
+<canvas id="c"></canvas>
+<script>
+// The one page every tool opens: stills, scans and the final render all draw through here, so what is checked is what ships.
+//   ?w=1920&h=1080  output size      ?set=prev|final  which footage (default: final when ?render=1, else prev)
+const Q = new URLSearchParams(location.search), SET = Q.get('set') || (Q.get('render') ? 'final' : 'prev');
+const tag = (src) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(Error('cannot load ' + src)); document.body.append(s); });
+const get = async (u, kind = 'json') => { for (let n = 1; ; n++) { try { const r = await fetch(u); if (!r.ok) throw Error(r.status + ' ' + u); return await r[kind](); } catch (e) { if (n > 3) throw e; await new Promise((r) => setTimeout(r, 200 * n)); } } };
+let blurPlan = '';
+window.__setup = async () => {
+  window.FILM = await get('../film.json');
+  await tag('kit.js'); for (const s of FILM.scripts || ['look.js', 'film.js']) await tag(s);
+  const w = +(Q.get('w') || FILM.w || 1920), cv = document.getElementById('c'); cv.width = w; cv.height = Math.round(w * H / W);
+  const names = Object.keys(FILM.clips || {}), man = {};
+  await Promise.all(names.map(async (n) => { man[n] = await get(`../clips/${SET}/${n}.json`); }));
+  await kitStart(cv, { man, asset: (f) => '../' + f, frame: (n, i) => get(`../clips/${SET}/${n}/${String(i).padStart(4, '0')}.webp`, 'blob') });
+  blurPlan = (await get('blur.json')).n || ''; window.DUR = DUR; window.CUTS = FILM.cuts || [];
+};
+window.__frame = async (t) => { await prep(t); paint(t); if (missed.length) throw Error(`footage not ready at ${t}: ${missed[0]}`); };
+window.__blur = (t) => blurPlan ? blurPlan.charCodeAt(Math.min(blurPlan.length - 1, Math.max(0, Math.round(t * FPS)))) - 48 : 1;
+</script>

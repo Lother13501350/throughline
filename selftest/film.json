@@ -1,0 +1,6 @@
+{
+  "title": "Self test", "file": "Self_test", "w": 1920, "h": 1080, "fps": 60, "dur": 4, "bpm": 120, "offset": 0,
+  "scripts": ["look.js", "film.js"], "fonts": [], "images": { "mark": "assets/mark.svg" }, "sound": "audio/film.wav",
+  "shots": [["1", 0, "disc"], ["2", 2, "words"]], "cuts": [2],
+  "clips": { "disc": { "file": "raw/disc.mp4", "from": 0, "dur": 2.2, "mask": "work/track/disc" }, "cut": { "file": "raw/disc.mp4", "from": 0, "dur": 0.5, "matte": "object" } }
+}

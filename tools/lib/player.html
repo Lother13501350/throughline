@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>/*TITLE*/</title>
+<style>
+*{box-sizing:border-box}body{margin:0;height:100vh;background:#17181b;color:#e8e8ea;font:14px/1.4 system-ui,-apple-system,"PingFang TC","Noto Sans TC",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+#stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:14px 14px 6px;position:relative;cursor:pointer}#film{display:block;max-width:100%;max-height:100%;background:#000}
+#big{position:absolute;display:grid;place-items:center;min-width:88px;height:88px;padding:0 22px;border-radius:44px;background:#fff;color:#111;font-weight:600;pointer-events:none}#big i{border:15px solid transparent;border-left:24px solid #111;margin-left:22px}
+#bar{padding:4px 18px 14px}#say{min-height:24px;text-align:center;color:#c9c9ce}#row{display:flex;gap:12px;align-items:center}
+button{font:inherit;color:inherit;background:#2b2d32;border:0;border-radius:7px;padding:7px 12px;cursor:pointer}button:hover{background:#3b3e45}button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:2px}#go{min-width:64px;background:#fff;color:#111;font-weight:600}
+input[type=range]{accent-color:#fff;cursor:pointer}#time{flex:1;min-width:80px}#vol{width:80px}#clock{font-variant-numeric:tabular-nums;white-space:nowrap}#shots{display:flex;gap:5px;margin-top:9px;justify-content:center;flex-wrap:wrap}#shots button{padding:3px 9px;font-size:12.5px}#shots .on{background:#fff;color:#111}
+:fullscreen{background:#000}:fullscreen#stage{padding:0}:fullscreen #film{width:100%;height:100%;object-fit:contain}
+</style>
+<div id="stage"><canvas id="film"></canvas><div id="big">…</div></div>
+<div id="bar"><div id="say"></div><div id="row"><button id="go"></button><span id="clock"></span><input id="time" type="range" min="0" step="0.01" value="0"><input id="vol" type="range" min="0" max="1" step="0.01" value="0.9"><button id="full"></button></div><div id="shots"></div></div>
+<script>/*DATA*/</script>
+<!--FILMCODE-->
+<script>{
+const $ = (i) => document.getElementById(i), zh = /^zh/i.test(navigator.language), say = zh ? { play: '播放', pause: '暫停', full: '全螢幕', load: '載入中', vo: '旁白：', bad: '這個瀏覽器打不開預覽，請改用 Chrome：', time: '時間', vol: '音量' } : { play: 'Play', pause: 'Pause', full: 'Full screen', load: 'Loading', vo: 'Voice: ', bad: 'This browser cannot open the preview, please use Chrome: ', time: 'Time', vol: 'Volume' };
+const bytes = (s) => Uint8Array.from(atob(s), (x) => x.charCodeAt(0)), cv = $('film'), dur = FILM.dur, stats = { n: 0, late: 0, missed: 0, worst: 0 }, mmss = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+cv.width = 1280; cv.height = Math.round(1280 * H / W); $('time').max = dur; $('go').textContent = say.play; $('full').textContent = say.full; $('time').ariaLabel = say.time; $('vol').ariaLabel = say.vol; if (!P.SOUND) $('vol').hidden = true;
+const au = new Audio(URL.createObjectURL(new Blob([bytes(P.AUDIO)], { type: 'audio/mp4' }))); au.preload = 'auto'; au.volume = .9; let ready = false, busy = false, base = 0, pos = 0, shown = -1, last = 0;
+const now = () => { if (au.paused) return au.currentTime; const p = performance.now(), a = au.currentTime, e = pos + (p - base) / 1000; if (Math.abs(e - a) > .08) { pos = a; base = p; return a; } pos += (a - e) * .04; return e; };   // the sound is the clock, smoothed
+const ui = (t) => { $('clock').textContent = mmss(t) + ' / ' + mmss(dur); $('time').value = t; const i = (FILM.shots || []).findLastIndex((s) => t >= s[1] - .001); [...$('shots').children].forEach((b, j) => b.classList.toggle('on', j === i)); const l = P.VO.find((v) => t >= v[0] && t < v[1]); $('say').textContent = l ? say.vo + l[2] : ''; };
+const around = (t, ahead) => { const m = new Map(); for (let i = Math.floor(t / P.STEP); i <= (t + ahead) / P.STEP && i < P.WANTS.length; i++) for (const [k, ...f] of P.WANTS[i]) { const n = P.NAMES[k]; if (!m.has(n)) m.set(n, new Set()); f.forEach((x) => m.get(n).add(x)); } return m; };
+// load what comes next: 1.5 s of it, less when many clips play at once, so memory stays under about 600 MB
+const cost = (n) => { const m = P.MAN[n]; return m.w * m.h * (m.m ? 1.5 : 1) * 4 / 1e6; };
+const ahead = (t, s = 1.5) => { let m = around(t, s); while (s > .35 && [...m].reduce((a, [n, f]) => a + f.size * cost(n), 0) > 600) m = around(t, s -= .15); const L = []; for (const [n, f] of m) for (const i of [...f].sort((a, b) => a - b)) L.push(CL[n].load(i).p); for (const n in CL) CL[n].trim(m.get(n) || new Set()); return Promise.all(L); };
+const still = async (t) => { busy = true; await ahead(t, .04); await prep(t); paint(t); shown = t; ui(t); busy = false; };
+const loop = (p) => { requestAnimationFrame(loop); if (!ready || busy) return; const t = Math.min(Math.max(0, now()), dur - .001); if (au.paused) { last = 0; if (shown !== t) still(t); return; } ahead(t); paint(t); shown = t; ui(t); stats.missed += missed.length; if (last) { stats.n++; if (p - last > 25) stats.late++; stats.worst = Math.max(stats.worst, p - last); } last = p; };
+const toggle = async () => { if (!ready) return; if (!au.paused) return au.pause(); if (au.currentTime >= dur - .1) au.currentTime = 0; await ahead(au.currentTime); pos = au.currentTime; base = performance.now(); au.play(); };
+const seek = (t) => { au.currentTime = t; pos = t; base = performance.now(); }, full = () => document.fullscreenElement ? document.exitFullscreen() : $('stage').requestFullscreen();
+au.onplay = () => { $('go').textContent = say.pause; $('big').style.display = 'none'; }; au.onpause = au.onended = () => { $('go').textContent = say.play; };
+$('go').onclick = $('stage').onclick = toggle; $('time').oninput = (e) => seek(+e.target.value); $('vol').oninput = (e) => { au.volume = +e.target.value; }; $('full').onclick = full;
+for (const [n, t, name] of FILM.shots || []) { const b = document.createElement('button'); b.textContent = n; b.title = name || n; b.onclick = () => seek(t); $('shots').append(b); }
+addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT' && e.code.startsWith('Arrow')) return; if (e.code === 'Space') { e.preventDefault(); toggle(); } if (e.code === 'ArrowRight') seek(Math.min(dur - .05, au.currentTime + 1)); if (e.code === 'ArrowLeft') seek(Math.max(0, au.currentTime - 1)); if (e.key === 'f') full(); });
+(async () => { $('big').textContent = say.load; const store = {}; for (const [k, n] of P.NAMES.entries()) { store[n] = {}; for (const i in CLIPDATA[k]) store[n][i] = new Blob([bytes(CLIPDATA[k][i])], { type: 'image/webp' }); CLIPDATA[k] = 0; await new Promise((r) => setTimeout(r)); }
+  await kitStart(cv, { man: P.MAN, asset: (f) => P.ASSET[f], frame: async (n, i) => store[n][i] || Promise.reject(Error(n + ' ' + i + ' is not in this file')) });
+  for (let t = .3; t < dur; t += 1.5) { await prep(t); paint(t); $('big').textContent = say.load + ' ' + Math.round(t / dur * 100) + '%'; await new Promise((r) => setTimeout(r)); }   // builds every texture once, so playback never stops to do it
+  ready = true; $('big').innerHTML = '<i></i>'; $('big').style.padding = 0; requestAnimationFrame(loop); window.ok = true; })().catch((e) => { $('big').style.display = 'none'; $('say').textContent = say.bad + e.message; window.bad = String(e.stack || e); });
+Object.assign(window, { au, seek, stats });
+}</script></html>

@@ -1,0 +1,15 @@
+// tl doctor: can this computer make a film? Exits with 1 if something needed is missing.
+import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import { spawnSync } from 'node:child_process'; import { TOOLS, HOME, MAC, chrome, python, has, launch, local } from './lib/core.mjs';
+let bad = 0; const say = (ok, name, info) => { if (ok === false) bad++; console.log(`${ok === false ? 'MISSING' : ok === null ? 'note   ' : 'ok     '} ${name.padEnd(15)} ${info}`); };
+say(+process.versions.node.split('.')[0] >= 20, 'Node', process.versions.node + (+process.versions.node.split('.')[0] >= 20 ? '' : '  (20 or newer needed)'));
+const pkgs = fs.existsSync(path.join(TOOLS, 'node_modules/playwright-core')) && fs.existsSync(path.join(TOOLS, 'node_modules/sharp')); say(pkgs, 'Node packages', pkgs ? 'installed' : 'run  tl setup');
+const py = python(), r = py && spawnSync(py, ['-c', 'import sys,numpy,scipy,cv2,soundfile,certifi;print(sys.version.split()[0])'], { encoding: 'utf8' }); say(!!(r && !r.status), 'Python', r && !r.status ? r.stdout.trim() + '  ' + py : 'run  tl setup');
+say(has('ffmpeg') && has('ffprobe'), 'ffmpeg', has('ffmpeg') ? 'found' : 'macOS: brew install ffmpeg · Windows: winget install ffmpeg · Linux: sudo apt install ffmpeg');
+const exe = chrome(); say(!!exe, 'Browser', exe || 'run  tl setup, or install Google Chrome');
+if (exe && pkgs) try { const b = await launch(), p = await b.newPage(), g = await p.evaluate(() => { const g = document.createElement('canvas').getContext('webgl2'); if (!g) return null; const e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'yes'; }); await b.close(); say(!!g, 'Graphics', g || 'no WebGL 2'); if (g && /swiftshader|llvmpipe/i.test(g)) say(null, 'Graphics', 'software only: everything works, rendering is slow'); } catch (e) { say(false, 'Browser start', e.message.split('\n')[0]); }
+const onnx = py && !spawnSync(py, ['-c', 'import onnxruntime'], { stdio: 'ignore' }).status, swift = MAC && !spawnSync('xcrun', ['--find', 'swiftc'], { stdio: 'ignore' }).status;
+say(swift || onnx ? true : false, 'Cut-outs', swift ? 'macOS Vision' + (onnx ? ' (portable models also installed)' : '') : onnx ? 'portable models (downloaded on first use)' : MAC ? 'run  xcode-select --install,  or  tl setup --portable-matte' : 'run  tl setup');
+say(has('whisper-cli') ? true : null, 'Speech to text', has('whisper-cli') ? 'whisper-cli found' : 'optional: whisper.cpp names the phrases in a voice recording; without it only their times are found');
+const free = (() => { try { const s = fs.statfsSync('.'); return s.bavail * s.bsize / 1e9; } catch { return 99; } })(); say(free < 5 ? null : true, 'Disk', `${free.toFixed(0)} GB free${free < 5 ? ': a 90-second film needs about 5 GB while it is made' : ''}`); say(true, 'Memory', `${(os.totalmem() / 2 ** 30).toFixed(0)} GB, ${os.cpus().length} cores`);
+if (local().final) say(null, 'Final render', 'replaced on this computer by: ' + local().final);
+console.log(bad ? `\n${bad} thing(s) to fix before making a film.` : '\nReady.'); process.exit(bad ? 1 : 0);
