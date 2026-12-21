@@ -13,7 +13,7 @@
 
 它是給 [Claude Code](https://code.claude.com) 用的 [Agent Skill](https://agentskills.io)：一套從研究到交付的流程，加上 `tl` 工具組，負責代理人自己做不到的事，例如把人從影片裡去背、找出音樂的拍點、檢查每一格、算圖。
 
-> **0.1.0 是第一個版本。** 1.0 之前，指令和檔案可能在版本之間改變，[變更紀錄](CHANGELOG.md)會寫清楚。
+> **Throughline 還在 1.0 之前。** 在那之前，指令和檔案可能在版本之間改變，[變更紀錄](CHANGELOG.md)會寫清楚。
 
 ## 快速開始
 

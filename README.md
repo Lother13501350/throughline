@@ -18,7 +18,7 @@ It is an [Agent Skill](https://agentskills.io) for [Claude Code](https://code.cl
 from research to delivery, and `tl`, a set of tools for what an agent cannot do by itself, such as cutting people out of
 footage, finding the beat in a track, checking every frame, and rendering.
 
-> **0.1.0 is the first release.** Until 1.0, commands and files can change between versions. The
+> **Throughline is before 1.0.** Until then, commands and files can change between versions. The
 > [changelog](CHANGELOG.md) says how.
 
 ## Quick start
