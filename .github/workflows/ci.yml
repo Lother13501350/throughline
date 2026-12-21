@@ -26,6 +26,10 @@ jobs:
           python-version: "3.12"
       - name: JavaScript parses
         run: for f in $(git ls-files '*.mjs' '*.js'); do node --check "$f"; done
+      - name: One version everywhere
+        run: |
+          a=$(node -p "require('./tools/package.json').version"); b=$(node -p "require('./.claude-plugin/plugin.json').version")
+          [ "$a" = "$b" ] || { echo "tools/package.json is $a but .claude-plugin/plugin.json is $b"; exit 1; }
       - name: Python compiles
         run: python -m py_compile $(git ls-files '*.py')
       - name: JSON parses

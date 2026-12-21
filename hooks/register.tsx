@@ -74,18 +74,22 @@ const FILES: [RegExp, number][] = [
 const CONCEPT = /\/docs\/01_concept\.md$/
 const FOLDER = /\/(docs|src|audio)\/[^/]+$/
 
+// `tl new` begins a new film; nothing else does.
+export const startsFilm = (command: string): boolean => /tl\.mjs["']?\s+new\b/.test(command)
+
 export const stepOfCommand = (command: string): number => {
   let step = 0
   for (const m of command.matchAll(/tl\.mjs["']?\s+([a-z][a-z-]*)/g)) step = Math.max(step, COMMANDS[m[1] ?? ''] ?? 0)
   return step
 }
 
-// Moves the run forward; a run that is not working starts working, and `tl new` starts a new film.
-async function advance($: EngineInterface, step: number, film?: string, concept = false) {
+// Moves the run forward. `tl new`, or work seen while idle, starts a new run; a finished film stays finished
+// through the work that follows it (quality check, voice), and any other work picks the film up again.
+async function advance($: EngineInterface, step: number, film?: string, concept = false, isNew = false) {
   const now = await $.clock.now()
   await update($, run, (r): Run => {
-    const fresh = step === 1 && !concept && r.phase !== 'working'
-    const base: Run = r.phase === 'idle' || r.phase === 'done' || fresh ? { ...IDLE, phase: 'working', since: now } : { ...r, phase: 'working' }
+    if (r.phase === 'done' && !isNew && step >= 11) return r
+    const base: Run = r.phase === 'idle' || isNew ? { ...IDLE, phase: 'working', since: now } : { ...r, phase: 'working' }
     const writes = base.conceptWrites + (concept ? 1 : 0)
     const reached = concept ? (writes > 1 ? 2 : 1) : step
     return { ...base, conceptWrites: writes, step: Math.max(base.step, reached), film: film ?? base.film }
@@ -131,12 +135,15 @@ export const register: Register = (on, options) => {
   on('tool.call', async ($, e, next) => {
     if (e.tool === 'Bash' && typeof e.command === 'string') {
       const step = stepOfCommand(e.command)
-      if (step) await advance($, step)
+      if (step) await advance($, step, undefined, false, startsFilm(e.command))
     } else if ((e.tool === 'Write' || e.tool === 'Edit') && typeof e.file_path === 'string') {
       const file = e.file_path.replace(/\\/g, '/')
       const film = FOLDER.test(file) ? file.replace(FOLDER, '') : undefined
-      if (CONCEPT.test(file)) await advance($, 1, film, true)
-      else for (const [re, step] of FILES) if (re.test(file)) await advance($, step, film)
+      // Only a folder with a film.json is a film: a project's own src/ or docs/ is not.
+      if (film && (await $.fs.exists(`${film}/film.json`).catch(() => false))) {
+        if (CONCEPT.test(file)) await advance($, 1, film, true)
+        else for (const [re, step] of FILES) if (re.test(file)) await advance($, step, film)
+      }
     }
     return next(e)
   })
@@ -153,8 +160,10 @@ export const register: Register = (on, options) => {
     if (!F.file) return result
     const fresh = async (p: string) => ((await $.fs.stat(p).catch(() => undefined))?.mtimeMs ?? 0) >= r.since
     const preview = `${film}/delivery/${F.file}_preview.html`, final = `${film}/delivery/${F.file}_${F.h || 1080}p${F.fps || 60}.mp4`
-    if (r.step >= 11 && (await fresh(final))) await update($, run, (x): Run => ({ ...x, phase: 'done', film, preview, final }))
-    else if (await fresh(preview)) await update($, run, (x): Run => ({ ...x, phase: 'preview', film, preview }))
+    // Once the final is asked for, only the final ends the run.
+    if (r.step >= 11) {
+      if (await fresh(final)) await update($, run, (x): Run => ({ ...x, phase: 'done', film, preview, final }))
+    } else if (await fresh(preview)) await update($, run, (x): Run => ({ ...x, phase: 'preview', film, preview }))
     return result
   })
 

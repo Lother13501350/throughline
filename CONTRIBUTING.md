@@ -39,5 +39,6 @@ To try your copy in Claude Code, link it as a skill: `ln -sfn "$PWD" ~/.claude/s
 
 ## Releases
 
-Versions follow [Semantic Versioning](https://semver.org). The version lives in `tools/package.json` and
-[CHANGELOG.md](CHANGELOG.md).
+Versions follow [Semantic Versioning](https://semver.org). The version lives in `tools/package.json`,
+`.claude-plugin/plugin.json` and [CHANGELOG.md](CHANGELOG.md). Change all three together: Claude Code updates an
+installed plugin only when the version in `plugin.json` changes, and CI fails when it differs from `tools/package.json`.

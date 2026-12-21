@@ -122,6 +122,51 @@ test('stop ends the running turn and offers to continue', async ($, on) => {
   await ui.unmount()
 })
 
+test('a project of its own is not a film, and a run keeps its place', async ($, on) => {
+  on('clock.now', () => ({ value: 1000 }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('tool.call', () => ({ result: {} }))
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+  // Only the film folder holds a film.json; every file in it is new.
+  on('fs.exists', (_, e) => ({ value: String(e.path).startsWith(FILM + '/') }))
+  // The final MP4 counts as new only once `made.final` is set.
+  const made = { final: false }
+  on('fs.stat', (_, e) => ({ value: { kind: 'file', size: 1, mtimeMs: String(e.path).endsWith('.mp4') && !made.final ? 0 : Number.MAX_SAFE_INTEGER, isLink: false } }))
+  on('fs.read', () => ({ value: JSON.stringify({ file: 'App' }) }))
+  await $.session.start({ cwd: '/work/app', surface: 'desktop', isInteractive: true })
+  const end = (turnId: string) => $.turn.complete({ turnId, reason: 'answer', answer: '', durationMs: 1, isAborted: false })
+  const shows = async (q: { key: string } | { type: string; text: RegExp }) => {
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    const found = await ui.find(q)
+    await ui.unmount()
+    return found !== undefined
+  }
+
+  // Coding in the project's own src/ moves nothing.
+  await $.tool.call({ tool: 'Write', file_path: '/work/app/src/app.js', content: 'x' })
+  expect(await shows({ key: 'start' })).toBe(true)
+
+  // A preview, then a check of the computer: the preview is still there.
+  await $.tool.call({ tool: 'Bash', command: `cd ${FILM} && node /s/tools/tl.mjs pack` })
+  await end('t1')
+  await $.tool.call({ tool: 'Bash', command: 'node /s/tools/tl.mjs doctor' })
+  await end('t2')
+  expect(await shows({ key: 'open-preview' })).toBe(true)
+
+  // The final is asked for but not written yet: the row keeps working instead of offering the preview again.
+  await $.tool.call({ tool: 'Bash', command: `cd ${FILM} && node /s/tools/tl.mjs final` })
+  await end('t3')
+  expect(await shows({ type: 'Text', text: /^Step 11 of 11/ })).toBe(true)
+  made.final = true
+  await end('t4')
+  expect(await shows({ key: 'open-film' })).toBe(true)
+
+  // Mixing the voice afterwards leaves the film finished.
+  await $.tool.call({ tool: 'Bash', command: `cd ${FILM} && node /s/tools/tl.mjs vo-join` })
+  await end('t5')
+  expect(await shows({ key: 'open-film' })).toBe(true)
+})
+
 test('a survey keeps the band', async ($, on) => {
   on('ui.render', ($, e) => {
     const { Text } = $.ui.resolve(e)
