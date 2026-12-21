@@ -5,8 +5,9 @@
 [![CI](https://github.com/Lother13501350/throughline/actions/workflows/ci.yml/badge.svg)](https://github.com/Lother13501350/throughline/actions/workflows/ci.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-Give Claude a product name. You get a finished 30 to 120 second brand film: one visual idea that only fits that
-product, real footage cut out and reworked, 2D motion written in code, music and sound design, and a voice-over mix,
+Give Claude a product name. You get a finished brand film, as long as its content needs: one idea that only fits that
+product (a physical metaphor, an interface freed from the screen, or both), planned backwards from the real logo, real
+footage cut out and reworked, 2D and spatial motion written in code, music and sound design, and a voice-over mix,
 rendered at 1080p60.
 
 ![A kettle in a frame changes price and shape, two people drink from cups that take on the product's colour, and a grid of buyers fills the screen.](docs/film.webp)
@@ -55,30 +56,31 @@ way.
 
 | Step | What happens | You |
 |---|---|---|
-| 1. Research | The product's own pages, read for what it gives that others don't, in one sentence | see the sentence |
-| 2. Idea | Three metaphors from different fields, tested against four questions | see the choice |
-| 3. Storyboard | Every shot with its beat, and what in it becomes the next shot | see the storyboard |
-| 4. Music | A licensed track cut to the story; its beats become the timing | |
-| 5. Footage | Clips cut out, recoloured and given the film's own material | |
-| 6. Animation | The film written as code, one function of time | |
-| 7. Sound | Effects made for each contact on screen | |
-| 8. Review | Every frame checked by the tools, the weak moments fixed | |
-| 9. Preview | One HTML file that plays offline | **approve** |
-| 10. Final | 1080p60 MP4, a voice-over script, then the voice mix | listen |
+| 1. Research | What the product gives that others don't, its core user flow, the real logo and its geometry | see the sentence and the flow |
+| 2. Idea | A world: a metaphor, an interface beyond the screen, or both, tested against four questions | see the choice |
+| 3. Design | Art direction, and a full interface design system when the film has one | |
+| 4. Storyboard | Every shot with its purpose, camera, motion and beat, what becomes the next shot, and where the logo is planted | see the storyboard |
+| 5. Music | A licensed track cut to the story; its beats become the timing | |
+| 6. Footage | Clips cut out, recoloured and given the film's own material | |
+| 7. Animation | A camera and motion system, then the film written as code, one function of time | |
+| 8. Sound | Effects made for each contact on screen, by size and material | |
+| 9. Review | Every frame checked by the tools; a creative, a motion and a technical review; ten checks on the logo ending | |
+| 10. Preview | One HTML file that plays offline | **approve** |
+| 11. Final | 1080p60 MP4, a quality report, a voice-over script, then the voice mix | listen |
 
 The agent shows you the idea and the storyboard as soon as they exist and carries on. It stops once, at the preview: a
 final costs a full render, a preview costs a minute.
 
 The four questions of step 2:
 
-1. With the sound off and the interface removed, is the difference still clear?
+1. With the sound off and the words covered, is the difference still clear?
 2. Put a rival's logo in. It must stop working.
-3. Does every main feature have an object or an action in this world?
+3. Does every step of the core flow and every main feature have an object, action or interaction in this world?
 4. Does the world grow out of the logo and fold back into it?
 
 ## Films do not repeat
 
-The skill brings a method and no look. A new film starts from an empty drawing kit: easing, paths, type, footage, and
+The skill brings a method and no look. A new film starts from an empty drawing kit: easing, paths, type, footage, depth, and
 no colours, textures or transitions. [`references/ledger.md`](references/ledger.md) lists what earlier films used: field
 of the metaphor, colours, signature transition. A new film may not share them, and adds its own line when it is done.
 

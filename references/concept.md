@@ -2,9 +2,7 @@
 
 ## 1. What does it really give?
 
-Read the product's own pages: home, features, pricing, changelog or newsroom, docs, store listing. Use a browser if the page is built by script. Download the official logo as a vector and open it: its shapes will matter more than you expect.
-
-Write down only what is live today, with the address and the date you read it. Things to look for:
+Read the product's own pages: home, features, pricing, changelog or newsroom, docs, store listing, onboarding. Use a browser if the page is built by script. Write down only what is live today, with the address and the date you read it. Things to look for:
 
 - What does it do that its neighbours do not? Not the category ("music app"), the difference ("the queue survives when you switch to video").
 - What sentence does the product use about itself again and again? Companies often carry their best metaphor in their own words without noticing.
@@ -12,9 +10,81 @@ Write down only what is live today, with the address and the date you read it. T
 
 Then one sentence: **"<Product> lets <whom> <do what>, and that never <breaks / waits / costs / gets lost>."** If you need "and" twice, you have not chosen yet. Everything that does not serve this sentence stays out of the film, however nice the feature.
 
-## 2. Three metaphors
+### The core flow
 
-Find three things in the world that already behave like that sentence, from **three different fields**: a craft, a law of nature, a machine, a game, an animal, a ritual, a kitchen. Three ideas from one field are one idea.
+Research deeply what the product most wants every user to experience, step by step: the first open, the moment it pays off, what brings them back. Use the onboarding, the store screenshots, the help pages, and the product itself where it is free. Write it as four to seven steps, each with what the user does and what they feel.
+
+For example, for a music app: open it → something is already waiting that fits this moment → press play → it notices what you skip and what you keep → tomorrow it fits better.
+
+The film follows this flow in order. The viewer then understands how the product feels to use without the film turning into a tutorial.
+
+## 2. The real logo
+
+The logo is the film's destination, so study it before you design anything.
+
+**Collect** from the brand's site, press or media kit and guidelines: the logo as SVG or other vector, the icon alone, the wordmark, the brand colours, the brand typography, any existing logo animation, the brand guidelines. Prefer vector files.
+
+**Never** change its structure, change its proportions, let a model guess its shape, replace it with a symbol that does not exist, alter the wordmark or misspell the name. If only a raster file exists, trace it at the highest resolution you can find and lay the trace over the original until they match; never redraw it by eye. If no logo can be found, write that down and say so: never present a film with a stand-in logo as finished.
+
+**Analyse** it, in writing:
+
+- its main shapes and their proportions;
+- curves and straight lines;
+- negative space;
+- its visual centre;
+- its colours;
+- which parts could carry a morph, and which must never be bent.
+
+**Plan backwards from it.** Decide how the film will arrive at the logo, then design the earlier shots so that its geometry is already living in them: if a part of the logo can share an outline with a card, a frame or a band of light, use that language from the first shot on. This only works from the real shape, never from an assumption about it.
+
+| Part of the logo | Where it is planted | How it returns at the end |
+|---|---|---|
+| | | |
+
+For example, a mark made of a circle with three arcs of falling length: three lines of falling length can travel through the whole film, and at the end close into the circle. The reveal is then not an end card; it is the point the film has been moving towards from the first frame.
+
+## 3. Study the craft
+
+Before designing, study high-level motion design, and do not stop at looking: understand why it works. With a browser, analyse real pieces. Topics:
+
+1. Spatial UI motion design
+2. Cinematic interface animation
+3. UI layout morphing
+4. 2.5D and 3D interface systems
+5. Glassmorphism and material design
+6. Advanced micro-interactions
+7. Interface component choreography
+8. Motion-based visual hierarchy
+9. Camera-based interface transitions
+10. Procedural UI animation
+11. Depth and perspective
+12. UI motion physics
+13. Interface typography
+14. Seamless scene transitions
+15. UI-to-logo morphing
+
+Questions to be able to answer:
+
+- Why do some UI animations look expensive?
+- How does an interface build real depth in space?
+- How do many layers of UI keep correct perspective while the camera moves?
+- Why do some micro-interactions feel comfortable to watch?
+- How can a complex layout animation stay calm?
+- How do components keep their identity from one scene to the next?
+- How does motion lead the eye?
+- How can an interface feel spatial and still be easy to read?
+- How does a whole film keep one motion language?
+- How does UI motion turn naturally into a logo reveal?
+
+Turn what you learned into five to ten rules for this film, in `docs/01_concept.md`. Then check what you have to build with: the fonts available, the logo files, the kit (`src/kit.js`, including the camera and panels in perspective), the render. Choose the technique that reaches the design; never lower the design to fit the first technique you thought of.
+
+## 4. Find the world
+
+The world is where the whole film happens. There are two ways to find one, and they combine.
+
+### A. A physical metaphor
+
+Find three things in the world that already behave like the sentence, from **three different fields**: a craft, a law of nature, a machine, a game, an animal, a ritual, a kitchen. Three ideas from one field are one idea.
 
 Good metaphors are physical. They have a rule everyone has known since childhood (a shadow follows its object; a thread holds only if it is not cut), and the rule does the explaining. Weak ones are pictures without a rule ("a galaxy of songs"), clichés (light bulb, puzzle piece, rocket, network of glowing dots), and anything that needs a caption to be understood.
 
@@ -26,29 +96,48 @@ Good metaphors are physical. They have a rule everyone has known since childhood
 
 Choose one and say why in one line. The best sign is that **one** rule covers most features; if every feature needs its own trick, look again.
 
-## 3. Four gates
+### B. An interface beyond the screen
+
+Ask: **if this product's interface were no longer bound to a screen, how would it exist, move and react?** It could float in three-dimensional space, change shape when touched, rearrange itself, travel between depths, answer with elastic physics, unfold from a flat layout into a spatial structure, shift in parallax as the camera moves, pass from one scene to the next through continuity of shape and position, and finally gather from hundreds of components into one symbol.
+
+The viewer should feel they are watching an interface system that has gone past the limits of a screen. It does not have to exist or work; it is a conceptual world designed by UI designers, motion designers and creative technologists together. But every action in it follows an inner logic; nothing floats at random. Build it from the core flow (each step becomes an interaction) and from the logo's geometry (its shapes are the system's shapes). That is what makes it belong to this brand and no other. Design it with [interface.md](interface.md).
+
+### Both
+
+An interface made of the metaphor's material, or a metaphor whose rule is played out by interface components. Choose this when neither alone carries the core flow.
+
+## 5. Four gates
 
 The idea must pass all four. Write the answers down; a gate you cannot answer in two sentences has failed.
 
-1. **Sound off, interface removed: is the difference still clear?** Describe what a stranger would see and conclude.
-2. **Put a rival's logo in. Does it still work?** It must not. If it does, the metaphor belongs to the category, not to the brand.
-3. **Does each main feature have a counterpart in this world?** Fill in the table. An object or an action, not a label.
+1. **Sound off, words covered: is the difference still clear?** Describe what a stranger would see and conclude.
+2. **Put a rival's logo in. Does it still work?** It must not. If it does, the world belongs to the category, not to the brand.
+3. **Does each step of the core flow and each main feature have a counterpart in this world?** An object, an action or an interaction, not a label.
 
-   | Feature (live today) | Object or action in the film's world |
+   | Step or feature (live today) | Object, action or interaction in the film's world |
    |---|---|
    | | |
 
-4. **Does the world grow out of the logo and fold back into it?** Find the logo's parts inside the metaphor: a circle is a lamp from above, two strokes are two stitches. The first seconds start from it, the last seconds arrive at it. The logo itself is drawn exactly, never bent to fit.
+4. **Does the world grow out of the logo and fold back into it?** The first seconds start from the real logo, the last seconds arrive at it, through the geometry planted in between. The logo itself is drawn exactly, never bent to fit.
 
-If gate 2 or 4 fails, drop the metaphor, even if you like it. Going back costs an hour now and the whole film later.
+If gate 2 or 4 fails, drop the idea, even if you like it. Going back costs an hour now and the whole film later.
 
-## 4. The rules of this picture
+## 6. The rules of this picture
 
-Four to six short rules that hold for the whole film and make it look like one world. For example: "the film may appear only inside shadows"; "one line, one colour, and it causes every transition"; "the interface is seen only twice, made of the same material as everything else". Include:
+Four to eight short rules that hold for the whole film and make it one world. For example: "the film may appear only inside shadows"; "one line, one colour, and it causes every transition"; "every panel is glass of one thickness, lit from the upper left". Include:
 
-- the colours, named after what they are for (one dominant, not used by earlier films in the ledger);
+- the visual direction in a few words, and the colours named after what they are for (one dominant, not used by earlier films in the ledger); see [art-direction.md](art-direction.md);
 - one typeface, two at most, and why it belongs here;
 - where real footage appears, and what always happens to it;
+- **the motion language**: how each kind of element moves;
+
+  | Kind of element | Speed and weight | Easing | Overshoot, follow-through | Its sound |
+  |---|---|---|---|---|
+  | small controls | quick, light | | | short, bright click |
+  | large panels | slower, heavy | | | low, restrained |
+  | the camera | steady, precise | | none | |
+
+- **the words**: how the voice's key words enter this world (stitched, cut, cast as a shadow, typed into a field, assembled from components), never as a subtitle bar;
 - what is forbidden (usually: anything that would look like the default version of this idea).
 
 ## Two examples of the reasoning

@@ -5,7 +5,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ## [Unreleased]
 
+### Added
+
+- A second way to find a film's world: an interface freed from the screen, with its own design system and UI motion
+  system (`references/interface.md`), next to the physical metaphor, and the two combined.
+- `references/art-direction.md`: visual direction, colour, typography, materials with a lighting logic, composition.
+- Research into the product's core user flow and the real logo's geometry; the ending is planned backwards from the logo.
+- The production team's roles, the quality bar, and the rules every film keeps: from zero, no shortcuts, no length
+  limit, every frame clear.
+- Storyboard fields for every shot (purpose, focus, camera, depth, motion, typography, logo geometry, music) and a
+  reference plan for an interface film.
+- Camera, motion language and animation principles in `references/motion.md`; music and sound by material and size.
+- Three reviews (creative, motion, technical), ten checks for the logo ending, and a quality report delivered with the
+  film.
+- Space in the drawing kit: `cam`, `proj`, `turn` and `plane`, which draws anything as a panel in true perspective.
+
 ### Changed
+
+- The process has 11 steps: design is its own step before the storyboard.
+- Films have no fixed length. Floating panels and 3D are allowed with a place in space and a reason to move.
 
 - Node 20.9 or later is needed, as the image library now asks for it. `tl doctor` checks it.
 - Updated the browser driver (playwright-core 1.66.1) and the image library (sharp 0.35.6). Rendered frames are

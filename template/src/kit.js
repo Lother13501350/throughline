@@ -37,6 +37,43 @@ const circ = (x, y, r) => { c.beginPath(); c.arc(x, y, Math.max(0, r), 0, TAU); 
 const rect = (x, y, w, h, r = 0) => { c.beginPath(); c.roundRect(x, y, Math.max(0, w), Math.max(0, h), Math.max(0, Math.min(r, w / 2, h / 2))); };
 const path = (p, close) => { c.beginPath(); p.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); if (close) c.closePath(); };
 
+// ---- depth: a camera, points in space, flat panels seen in perspective -------------------------------------------------
+// Space uses film units: x right, y down, z away from the viewer. With cam() unturned, a point at z = 0 lands exactly on
+// its own x, y, so a flat film and a spatial one share coordinates. yaw turns the view sideways, pitch up and down
+// (radians); fov is the vertical field of view in degrees. Move the camera only when the move tells something.
+const cam = ({ x = W / 2, y = H / 2, z, yaw = 0, pitch = 0, fov = 35 } = {}) => { const f = H / 2 / Math.tan(fov * Math.PI / 360);
+  return { x, y, z: z ?? -f, f, cy: Math.cos(yaw), sy: Math.sin(yaw), cp: Math.cos(pitch), sp: Math.sin(pitch) }; };
+// proj(V, [x, y, z]) -> [screen x, screen y, scale, depth], or null behind the camera. Draw far things first: sort by depth.
+const proj = (V, [x, y, z]) => { const dx = x - V.x, dy = y - V.y, dz = z - V.z, x1 = dx * V.cy - dz * V.sy, z1 = dx * V.sy + dz * V.cy,
+  y2 = dy * V.cp - z1 * V.sp, z2 = dy * V.sp + z1 * V.cp; if (z2 < 1) return null; const s = V.f / z2; return [W / 2 + x1 * s, H / 2 + y2 * s, s, z2]; };
+const turn = ([x, y, z], rx = 0, ry = 0, rz = 0) => { let a = Math.cos(rz), b = Math.sin(rz); [x, y] = [x * a - y * b, x * b + y * a];
+  a = Math.cos(ry); b = Math.sin(ry); [x, z] = [x * a + z * b, z * a - x * b]; a = Math.cos(rx); b = Math.sin(rx); [y, z] = [y * a - z * b, y * b + z * a]; return [x, y, z]; };
+// plane(V, [x, y, z], w, h, { rx, ry, rz, strips }, f): f draws a w x h panel in its own units (0..w, 0..h); the panel is
+// centred on x, y, z and turned by rx, ry, rz. Canvas can only shear, so a turned panel is first drawn flat, then laid down
+// in strips, each fitted to its true outline. strips 1 suits a panel facing the camera (drawn directly, sharpest); one
+// turned 30-60 degrees needs about 16-24, and then sits within a pixel or two of true perspective. The frame check does
+// not see words on a panel drawn in strips: look at those yourself. Returns the depth of the centre, for sorting.
+let _strip = 0; const _panes = [];
+function _fit(S) { const M = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], X = [0, 0, 0], Y = [0, 0, 0];   // least squares: local -> screen
+  for (const [u, v, x, y] of S) { const r = [u, v, 1]; for (let i = 0; i < 3; i++) { X[i] += r[i] * x; Y[i] += r[i] * y; for (let j = 0; j < 3; j++) M[i][j] += r[i] * r[j]; } }
+  const det = (m) => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+  const D = det(M), solve = (B) => [0, 1, 2].map((k) => det(M.map((row, i) => row.map((v, j) => j === k ? B[i] : v))) / D); return [solve(X), solve(Y)]; }
+function plane(V, [x, y, z], w, h, o, f) { const { rx = 0, ry = 0, rz = 0, strips = 1 } = o || {}, n = Math.max(1, strips | 0), across = Math.abs(rx) > Math.abs(ry),
+    P = (u, v) => { const q = turn([u * w - w / 2, v * h - h / 2, 0], rx, ry, rz); return proj(V, [x + q[0], y + q[1], z + q[2]]); },
+    fit = (a, b) => { const S = []; for (let s = 0; s <= 2; s++) for (let t = 0; t <= 2; t++) { const [u, v] = across ? [t / 2, a + (b - a) * s / 2] : [a + (b - a) * s / 2, t / 2], q = P(u, v); if (!q) return null; S.push([u * w, v * h, q[0], q[1]]); } return _fit(S); },
+    m = proj(V, [x, y, z]), depth = m ? m[3] : Infinity;
+  if (DRY) { f(); return depth; }
+  if (n === 1) { const F = fit(0, 1); if (F) { const [[ux, vx, ex], [uy, vy, ey]] = F; c.save(); c.transform(ux, uy, vx, vy, ex, ey); try { f(); } finally { c.restore(); } } return depth; }
+  const big = Math.max(...[[0, 0], [1, 0], [0, 1], [1, 1]].map(([u, v]) => (P(u, v) || [0, 0, 0])[2])); if (!big) return depth;
+  const k = PX * Math.min(4, big), tw = Math.ceil(w * k), th = Math.ceil(h * k), d = _strip;
+  const L = _panes[d] ||= document.createElement('canvas'); if (L.width < tw || L.height < th) { L.width = Math.max(L.width, tw); L.height = Math.max(L.height, th); }
+  const g = L.getContext('2d'), c0 = c, px0 = PX; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, L.width, L.height); g.setTransform(k, 0, 0, k, 0, 0);
+  c = g; PX = k; _strip = d + 1; try { f(); } finally { c = c0; PX = px0; _strip = d; }
+  for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, F = fit(a, b); if (!F) continue; const [[ux, vx, ex], [uy, vy, ey]] = F, e = .5 / k;
+    const [lx, ly, lw, lh] = across ? [0, a * h - e, w, (b - a) * h + 2 * e] : [a * w - e, 0, (b - a) * w + 2 * e, h], X0 = Math.max(0, lx), Y0 = Math.max(0, ly), X1 = Math.min(w, lx + lw), Y1 = Math.min(h, ly + lh);
+    c.save(); c.transform(ux, uy, vx, vy, ex, ey); c.drawImage(L, X0 * k, Y0 * k, (X1 - X0) * k, (Y1 - Y0) * k, X0, Y0, X1 - X0, Y1 - Y0); c.restore(); }
+  return depth; }
+
 // ---- lines and outlines as lists of points, so one thing can become another ------------------------------------------
 const plen = (p) => { let s = 0; for (let i = 1; i < p.length; i++) s += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return s; };
 const smooth = (p, n = 14) => { const o = []; for (let i = 0; i < p.length - 1; i++) { const a = p[Math.max(0, i - 1)], b = p[i], d = p[i + 1], e = p[Math.min(p.length - 1, i + 2)];
@@ -65,7 +102,7 @@ function type(s, x, y, size, o = {}) { const [f, wt, tr] = fontOf(o), L = lay(s,
   c.save(); c.font = `${wt} ${size}px ${face(f)}`; c.textBaseline = 'alphabetic'; c.textAlign = 'left';
   for (const q of L.g) { if (q.ch === ' ') continue; all++; const m = o.fn ? o.fn({ ...q, x: x0 + q.x * k, w: q.w * k }) : {}; if (!m) continue; const a = m.a ?? 1; if (a <= 0) continue; if (a > .95 && Math.hypot(m.x || 0, m.y || 0) < size * .1) shown++;
     const cx = x0 + (q.x + q.w / 2) * k, cy = y - size * .36; c.save(); c.globalAlpha *= a; c.fillStyle = m.color || o.color || '#FFFFFF'; c.translate(cx + (m.x || 0), cy + (m.y || 0)); if (m.r) c.rotate(m.r); c.scale((m.s ?? 1) * (m.sx ?? 1), (m.s ?? 1) * (m.sy ?? 1)); c.fillText(q.ch, -q.w * k / 2, size * .36); c.restore(); }
-  if (shown === all && all && !o.quiet) { const T = c.getTransform(), P = [[x0, y - size * .74], [x0 + w, y - size * .74], [x0 + w, y + (/[gjpqy,;]/.test(s) ? size * .2 : 0)], [x0, y]].map(([a, b]) => [(T.a * a + T.c * b + T.e) / PX, (T.b * a + T.d * b + T.f) / PX]), X = P.map((q) => q[0]), Y = P.map((q) => q[1]); TEXT.push([s, Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)]); }
+  if (shown === all && all && !o.quiet && !_strip) { const T = c.getTransform(), P = [[x0, y - size * .74], [x0 + w, y - size * .74], [x0 + w, y + (/[gjpqy,;]/.test(s) ? size * .2 : 0)], [x0, y]].map(([a, b]) => [(T.a * a + T.c * b + T.e) / PX, (T.b * a + T.d * b + T.f) / PX]), X = P.map((q) => q[0]), Y = P.map((q) => q[1]); TEXT.push([s, Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)]); }
   c.restore(); return { x0, x1: x0 + w, w }; }
 
 // ---- still pictures ---------------------------------------------------------------------------------------------------

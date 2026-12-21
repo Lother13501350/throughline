@@ -16,13 +16,28 @@ Someone with a faster machine or a render server can put their own command into 
 
 Afterwards run the check for page differences in review.md.
 
+### Output
+
+The master: 1920 x 1080, 16:9, 60 fps, MP4 (H.264; H.265 only when asked), high bitrate, high-quality audio, no black bars, no watermark, no broken frames. Other ratios (9:16 at 1080 x 1920, 4:5 at 1080 x 1350) only when the person asks: then recompose each shot, move the components for the new frame, never crop away what matters, and keep the whole logo in frame. Change `w` and `h` in a copy of `film.json` and lay the shots out again for it.
+
+If this computer cannot produce the MP4, say so clearly, deliver the complete source, the animation and the render steps, and never claim a film was delivered when it was not.
+
 ## Voice-over
 
 Offer the script with the final (sound.md). When the recording is in, deliver a second file with the voice; the picture stays identical.
 
 ## Hand-over
 
-In the folder `delivery/`: the 1080p60 film, the 720p copy, the version with voice. In the chat: the files, what was checked and what was not, and that somebody should listen once from start to end.
+In the folder `delivery/`: the 1080p60 film, the 720p copy, the version with voice. The film folder holds the rest of the hand-over:
+
+1. the final film, ready to play;
+2. the storyboard (`docs/02_storyboard.md`): the full shot list with timing, camera, transitions and motion design;
+3. the source: everything in `src/`, `film.json` and `audio/`, editable and able to render again;
+4. the interface or motion components, in `src/look.js`, written so they can be reused;
+5. the logo reveal: kept in its own function in `src/film.js`, including the transition into it, so it can be changed alone;
+6. the quality report (`docs/05_qc.md`): what was checked, what was found, what was fixed.
+
+In the chat: the files, what was checked and what was not, and that somebody should listen once from start to end.
 
 Then finish the job:
 

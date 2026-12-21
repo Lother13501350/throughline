@@ -4,18 +4,18 @@ Defaults of this skill's owner. They hold unless the person in front of you want
 
 ## Picture
 
-- 1920x1080, 60 fps, 16:9. No 4:5 or other formats unless asked.
+- 1920x1080, 60 fps, 16:9. Other formats only when asked, and then recomposed, never cropped.
 - Dark scenes are really black: RGB 0, no tint, no gradient, no grain on the black. A dark grey looks like a mistake next to it.
 - For Chinese text never a serif face (Songti, Mingti, Noto Serif): it looks like an official document, not like a film.
-- No cheap science fiction: no HUD lines, no glowing grids, no cards floating in space, no particles as decoration.
-- Mostly 2D. 3D only with a reason.
+- No cheap science fiction: no fake HUDs full of numbers, no glowing grids, no excess neon or glow, no gaming or cyberpunk overdesign, no particles as decoration. Panels may float in space only with a place in it and a reason to move.
+- 2D, 2.5D and 3D are all available. Use depth where the idea needs space, with correct perspective and occlusion, and mix it with flat shots. Never 3D only as a camera circling still things.
 - The product is the subject. Never show the tool or the studio that made the film.
-- Rebuild an interface only when it is needed, faithfully and from the real one, and in as few shots as possible.
+- A real product interface is rebuilt faithfully from the real one, in as few shots as possible. A fictional interface is welcome as a concept world, never passed off as the brand's real features or data.
 
 ## Words
 
 - On screen: no sources, no disclaimers, no production notes, no internal terms, no prices, no instructions, unless the person asks for them.
-- No invented numbers, customers, reviews or features.
+- No invented numbers, customers, reviews or features presented as the brand's. Invented content inside a fictional interface is visual material only.
 - Length is not fixed. The content decides.
 
 ## Working together
