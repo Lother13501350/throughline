@@ -1,0 +1,14 @@
+{
+  "name": "throughline",
+  "owner": {
+    "name": "Lother13501350"
+  },
+  "description": "Throughline: brand and product films for Claude Code.",
+  "plugins": [
+    {
+      "name": "throughline",
+      "source": "./",
+      "description": "Brand and product films made from scratch, with a button above the prompt that makes one for the project you are in."
+    }
+  ]
+}

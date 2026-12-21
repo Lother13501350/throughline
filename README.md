@@ -26,24 +26,22 @@ footage, finding the beat in a track, checking every frame, and rendering.
 You need [Node](https://nodejs.org) 20.9 or later, [Python](https://www.python.org) 3.10 or later,
 [ffmpeg](https://ffmpeg.org) and Claude Code.
 
-**1. Install the skill**, once:
+**1. Install it**, once. In Claude Code, type:
 
-```sh
-git clone https://github.com/Lother13501350/throughline ~/.claude/skills/throughline
-node ~/.claude/skills/throughline/tools/tl.mjs setup
+```
+/plugin install throughline --marketplace Lother13501350/throughline
 ```
 
-`setup` installs the tools' packages into the skill folder and a Python environment into `~/.throughline`. It
-downloads a headless Chromium only if it finds no Chrome or Edge.
+Answer `y` to add the marketplace, then choose a scope. In the desktop app, where `/plugin` does not run, click **+**
+next to the prompt box, then **Plugins**, **Add marketplace** with `Lother13501350/throughline`, then **Add plugin**.
 
-**2. Check the computer.** `selftest` makes a four-second film with every tool and checks each result. It takes about
-two minutes.
+**2. Press the button.** Open Claude Code in your project. Above the prompt box is a row with **Make a film of this
+project**. Press it, and Claude reads the project (its README, interface, copy and logo files), checks the computer
+and installs what the tools need, then works through the steps. The row shows the step it has reached and has a
+**Stop** button. It stops at the HTML preview: the row then has **Open preview**, and **Make the final** once you are
+happy. To change something, say so in the prompt box.
 
-```sh
-node ~/.claude/skills/throughline/tools/tl.mjs selftest
-```
-
-**3. Ask for a film.** In Claude Code, in an empty folder:
+You can also just ask, without the button:
 
 ```
 Make a brand film for https://example.com
@@ -51,6 +49,28 @@ Make a brand film for https://example.com
 
 The skill also starts when you ask for a launch video, a promo or an ad, or for the next step of a film already under
 way.
+
+The button needs Claude Code 2.1.287 or later and shows in the terminal, the desktop app's Code tab and the VS Code
+extension. To have it in Traditional Chinese, set the plugin's `language` option to `zh-Hant`.
+
+### Without the plugin
+
+On an older Claude Code, or to work on a copy you can edit, put the skill folder in place yourself:
+
+```sh
+git clone https://github.com/Lother13501350/throughline ~/.claude/skills/throughline
+node ~/.claude/skills/throughline/tools/tl.mjs setup
+```
+
+`setup` installs the tools' packages into the skill folder and a Python environment into `~/.throughline`. It
+downloads a headless Chromium only if it finds no Chrome or Edge. Claude Code 2.1.287 and later read this folder as the
+plugin too, button included.
+
+`selftest` makes a four-second film with every tool and checks each result. It takes about two minutes.
+
+```sh
+node ~/.claude/skills/throughline/tools/tl.mjs selftest
+```
 
 ## The whole flow
 
@@ -120,6 +140,7 @@ docs/            idea, storyboard, sources
 | [`references/taste.md`](references/taste.md) | standing preferences, for example pure black backgrounds and 16:9 only. Edit it to make the skill yours. |
 | [`references/ledger.md`](references/ledger.md) | what earlier films used. Grows with every film. |
 | `~/.throughline/local.json` | one computer's settings: `chrome`, `python`, and `final`, a command that replaces `tl final`, for example to render on another machine |
+| plugin option `language` | the button's language: `en` (the default) or `zh-Hant` |
 | `THROUGHLINE_HOME` | where the Python environment and models live, `~/.throughline` by default |
 | `THROUGHLINE_CHROME`, `THROUGHLINE_PYTHON` | a browser or Python to use instead of the one found |
 | `THROUGHLINE_MATTE=portable` | use the open cut-out models on macOS too |

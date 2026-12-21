@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ## [Unreleased]
 
+### Added
+
+- A Claude Code plugin, installed with one line. A button above the prompt makes a film of the project you are in, shows
+  the step the film has reached, can stop it, and offers the preview and then the final when each is ready. It speaks
+  English or Traditional Chinese (`language` option).
+
 ## [0.2.0] - 2026-12-21
 
 ### Added

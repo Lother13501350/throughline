@@ -1,0 +1,133 @@
+import { expect, test } from 'claude-code/testing'
+
+import { stepOfCommand } from '../hooks/register'
+
+const BAND = {
+  plugin: 'throughline',
+  component: 'AbovePrompt',
+  props: { hasSurvey: false, isCollapsed: false, isWorking: true, maxRows: 10, bodyColumns: 80, scroll: { offset: 0, bodyRows: 10 }, view: {} },
+} as const
+
+const FILM = '/work/app/film'
+const SURFACES = ['terminal', 'desktop'] as const
+
+test('tl commands map to the steps of the process', () => {
+  expect(stepOfCommand('cd film && node ~/.claude/skills/throughline/tools/tl.mjs music audio/in/a.wav')).toBe(5)
+  expect(stepOfCommand('node "/x/throughline/tools/tl.mjs" clips intro')).toBe(6)
+  expect(stepOfCommand('node tools/tl.mjs scan && node tools/tl.mjs pack')).toBe(10)
+  expect(stepOfCommand('node tools/tl.mjs frames out.jpg 2')).toBe(0)
+  expect(stepOfCommand('ls -la')).toBe(0)
+})
+
+for (const surface of SURFACES) {
+  test(`one press starts a film and the row follows it to the preview, on the ${surface}`, async ($, on) => {
+    // Nothing sits beneath the plugin: these hooks stand for the engine.
+    const sent: string[] = []
+    const opened: string[][] = []
+    on('clock.now', () => ({ value: 1000 }))
+    on('session.start', (_, e) => ({ cwd: e.cwd }))
+    on('tool.call', () => ({ result: {} }))
+    on('turn.start', (_, e) => ({ turnId: e.turnId }))
+    on('turn.complete', (_, e) => ({ text: e.answer }))
+    on('prompt.submit', (_, e) => {
+      sent.push(e.text)
+      return { text: e.text }
+    })
+    on('session.info', () => ({ value: { platform: 'macos', transcriptPath: '/t.jsonl' } as never }))
+    on('fs.exists', () => ({ value: true }))
+    on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs: Number.MAX_SAFE_INTEGER, isLink: false } }))
+    on('fs.read', () => ({ value: JSON.stringify({ file: 'App', h: 1080, fps: 60 }) }))
+    on('process.run', (_, e) => {
+      opened.push([...e.argv])
+      return { value: { exitCode: 0, stdout: '', stderr: '' } as never }
+    })
+
+    await $.session.start({ cwd: '/work/app', surface, isInteractive: true })
+
+    let ui = await $.ui.mount({ ...BAND, surface })
+    expect((await ui.find({ key: 'start' }))?.text).toBe('Make a film of this project')
+    await ui.press({ key: 'start' })
+    expect(sent).toHaveLength(1)
+    expect(sent[0]).toContain('throughline skill')
+    expect(sent[0]).toContain('Stop at the HTML preview')
+    await ui.unmount()
+
+    // What Claude does moves the row: a document of step 4, then a tl command of step 6.
+    await $.tool.call({ tool: 'Write', file_path: `${FILM}/docs/02_storyboard.md`, content: '# Storyboard' })
+    await $.tool.call({ tool: 'Bash', command: `cd ${FILM} && node /s/tools/tl.mjs clips intro` })
+    ui = await $.ui.mount({ ...BAND, surface })
+    expect(await ui.find({ type: 'Text', text: /^Step 6 of 11: Footage/ })).toBeDefined()
+    expect(await ui.find({ key: 'stop' })).toBeDefined()
+    await ui.unmount()
+
+    // The preview is packed and the turn ends: the row offers the preview and the final.
+    await $.tool.call({ tool: 'Bash', command: `cd ${FILM} && node /s/tools/tl.mjs pack` })
+    await $.turn.complete({ turnId: 't1', reason: 'answer', answer: '', durationMs: 1, isAborted: false })
+    ui = await $.ui.mount({ ...BAND, surface })
+    expect(await ui.find({ key: 'open-preview' })).toBeDefined()
+    await ui.press({ key: 'open-preview' })
+    expect(opened.at(-1)?.at(-1)).toBe(`${FILM}/delivery/App_preview.html`)
+    await ui.press({ key: 'final' })
+    expect(sent.at(-1)).toBe('I played the preview and it is approved. Make the final.')
+    await ui.unmount()
+
+    // The final is made: the row offers the film.
+    await $.tool.call({ tool: 'Bash', command: `cd ${FILM} && node /s/tools/tl.mjs final` })
+    await $.turn.complete({ turnId: 't2', reason: 'answer', answer: '', durationMs: 1, isAborted: false })
+    ui = await $.ui.mount({ ...BAND, surface })
+    await ui.press({ key: 'open-film' })
+    expect(opened.at(-1)?.at(-1)).toBe(`${FILM}/delivery/App_1080p60.mp4`)
+    await ui.press({ key: 'another' })
+    expect(await ui.find({ key: 'start' })).toBeDefined()
+    await ui.unmount()
+  })
+}
+
+test('the row speaks Traditional Chinese when asked to', { options: { language: 'zh-Hant' } }, async ($, on) => {
+  const sent: string[] = []
+  on('clock.now', () => ({ value: 1000 }))
+  on('prompt.submit', (_, e) => {
+    sent.push(e.text)
+    return { text: e.text }
+  })
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect((await ui.find({ key: 'start' }))?.text).toBe('為這個專案做一部影片')
+  await ui.press({ key: 'start' })
+  expect(sent[0]).toContain('做到 HTML 預覽就停下來等我')
+  await ui.unmount()
+})
+
+test('stop ends the running turn and offers to continue', async ($, on) => {
+  const aborted: string[] = []
+  const sent: string[] = []
+  on('clock.now', () => ({ value: 1000 }))
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.abort', (_, e) => {
+    aborted.push(e.turnId)
+    return { value: undefined }
+  })
+  on('prompt.submit', (_, e) => {
+    sent.push(e.text)
+    return { text: e.text }
+  })
+  let ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'start' })
+  await ui.unmount()
+  await $.turn.start({ text: sent[0] ?? '', turnId: 'main-1' })
+  ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'stop' })
+  expect(aborted).toEqual(['main-1'])
+  await ui.press({ key: 'resume' })
+  expect(sent.at(-1)).toBe('Continue the film from where you stopped.')
+  await ui.unmount()
+})
+
+test('a survey keeps the band', async ($, on) => {
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text>engine</Text>
+  })
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop', props: { ...BAND.props, hasSurvey: true } })
+  expect(await ui.find({ key: 'start' })).toBeUndefined()
+  await ui.unmount()
+})

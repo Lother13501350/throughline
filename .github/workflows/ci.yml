@@ -33,6 +33,21 @@ jobs:
       - name: Skill front matter, links, no home folders
         run: python -I .github/scripts/check_skill.py
 
+  plugin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Claude Code
+        run: npm install -g @anthropic-ai/claude-code
+      - name: Plugin manifest, marketplace and hooks module
+        run: claude plugin validate .
+      - name: Button tests
+        run: claude plugin test .
+
   selftest:
     strategy:
       fail-fast: false

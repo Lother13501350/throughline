@@ -19,28 +19,42 @@
 
 需要 [Node](https://nodejs.org) 20.9 以上、[Python](https://www.python.org) 3.10 以上、[ffmpeg](https://ffmpeg.org) 和 Claude Code。
 
-**1. 安裝技能**（只需一次）：
+**1. 安裝**（只需一次）。在 Claude Code 輸入：
 
-```sh
-git clone https://github.com/Lother13501350/throughline ~/.claude/skills/throughline
-node ~/.claude/skills/throughline/tools/tl.mjs setup
+```
+/plugin install throughline --marketplace Lother13501350/throughline
 ```
 
-`setup` 會把工具需要的套件裝進技能資料夾，Python 環境裝進 `~/.throughline`。只有找不到 Chrome 或 Edge 時才會下載無介面的 Chromium。
+問要不要加入 marketplace 時回答 `y`，再選安裝範圍。桌面 App 不能用 `/plugin`：點輸入框旁的 **+**，選 **Plugins**、**Add marketplace**，填 `Lother13501350/throughline`，再按 **Add plugin**。
 
-**2. 檢查電腦。** `selftest` 會用每個工具做一部 4 秒的測試片，逐項檢查結果，約需兩分鐘。
+**2. 按下按鈕。** 在你的專案裡打開 Claude Code，輸入框上方會有一排 **Make a film of this project**（中文版是「為這個專案做一部影片」）。按下去，Claude 會先讀專案本身（README、介面、文案、logo 檔），檢查電腦並裝好工具需要的東西，再一步步做下去。那一排會顯示目前做到第幾步，也有 **停下來** 的按鈕。做到 HTML 預覽時會停下來：那一排會出現 **打開預覽**，看過沒問題再按 **做正式版**。要修改就直接在輸入框說。
 
-```sh
-node ~/.claude/skills/throughline/tools/tl.mjs selftest
-```
-
-**3. 開始做片。** 在空資料夾打開 Claude Code，輸入：
+不用按鈕，直接說也可以：
 
 ```
 幫 https://example.com 做一部品牌影片
 ```
 
 說要做發表影片、宣傳片、廣告，或要做某部片的下一步時，技能也會啟動。
+
+按鈕需要 Claude Code 2.1.287 以上，在終端機、桌面 App 的 Code 分頁和 VS Code 擴充功能都看得到。要讓按鈕顯示中文，把外掛的 `language` 選項設成 `zh-Hant`。
+
+### 不用外掛
+
+Claude Code 版本較舊，或想改一份自己的版本時，可以自己把技能資料夾放好：
+
+```sh
+git clone https://github.com/Lother13501350/throughline ~/.claude/skills/throughline
+node ~/.claude/skills/throughline/tools/tl.mjs setup
+```
+
+`setup` 會把工具需要的套件裝進技能資料夾，Python 環境裝進 `~/.throughline`。只有找不到 Chrome 或 Edge 時才會下載無介面的 Chromium。Claude Code 2.1.287 以上也會把這個資料夾當成外掛讀，一樣有按鈕。
+
+`selftest` 會用每個工具做一部 4 秒的測試片，逐項檢查結果，約需兩分鐘。
+
+```sh
+node ~/.claude/skills/throughline/tools/tl.mjs selftest
+```
 
 ## 完整流程
 
@@ -95,6 +109,7 @@ node ~/.claude/skills/throughline/tools/tl.mjs selftest
 | [`references/taste.md`](references/taste.md) | 長期偏好，例如純黑背景、只做 16:9。改這個檔案就能變成你自己的技能。 |
 | [`references/ledger.md`](references/ledger.md) | 以前的片用過什麼，每做一部就多一行。 |
 | `~/.throughline/local.json` | 單台電腦的設定：`chrome`、`python`，以及取代 `tl final` 的 `final` 指令，例如改到別台機器算圖 |
+| 外掛選項 `language` | 按鈕的語言：`en`（預設）或 `zh-Hant` |
 | `THROUGHLINE_HOME` | Python 環境和模型的位置，預設 `~/.throughline` |
 | `THROUGHLINE_CHROME`、`THROUGHLINE_PYTHON` | 指定要用的瀏覽器或 Python |
 | `THROUGHLINE_MATTE=portable` | macOS 上也改用開源去背模型 |
