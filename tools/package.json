@@ -8,6 +8,6 @@
   },
   "dependencies": {
     "playwright-core": "1.55.1",
-    "sharp": "^0.34.5"
+    "sharp": "^0.35.6"
   }
 }
