@@ -17,7 +17,7 @@
 
 ## 快速開始
 
-需要 [Node](https://nodejs.org) 20 以上、[Python](https://www.python.org) 3.10 以上、[ffmpeg](https://ffmpeg.org) 和 Claude Code。
+需要 [Node](https://nodejs.org) 20.9 以上、[Python](https://www.python.org) 3.10 以上、[ffmpeg](https://ffmpeg.org) 和 Claude Code。
 
 **1. 安裝技能**（只需一次）：
 

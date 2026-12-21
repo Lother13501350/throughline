@@ -22,7 +22,7 @@ footage, finding the beat in a track, checking every frame, and rendering.
 
 ## Quick start
 
-You need [Node](https://nodejs.org) 20 or later, [Python](https://www.python.org) 3.10 or later,
+You need [Node](https://nodejs.org) 20.9 or later, [Python](https://www.python.org) 3.10 or later,
 [ffmpeg](https://ffmpeg.org) and Claude Code.
 
 **1. Install the skill**, once:

@@ -2,7 +2,7 @@
 
 ## Set up
 
-You need Node 20 or later, Python 3.10 or later and ffmpeg.
+You need Node 20.9 or later, Python 3.10 or later and ffmpeg.
 
 ```sh
 git clone https://github.com/Lother13501350/throughline.git

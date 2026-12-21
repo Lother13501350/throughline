@@ -1,14 +1,21 @@
 version: 2
 updates:
+  # one pull request per ecosystem and month, not one per package
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
     commit-message:
       prefix: ci
+    groups:
+      actions:
+        patterns: ["*"]
   - package-ecosystem: npm
     directory: /tools
     schedule:
       interval: monthly
     commit-message:
       prefix: chore
+    groups:
+      tools:
+        patterns: ["*"]

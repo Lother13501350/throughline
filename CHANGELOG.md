@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ## [Unreleased]
 
+### Changed
+
+- Node 20.9 or later is needed, as the image library now asks for it. `tl doctor` checks it.
+- Updated the browser driver (playwright-core 1.66.1) and the image library (sharp 0.35.6). Rendered frames are
+  identical to those of 0.1.0.
+
 ## [0.1.0] - 2026-12-21
 
 The first release.
