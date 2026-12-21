@@ -65,8 +65,8 @@ function plane(V, [x, y, z], w, h, o, f) { const { rx = 0, ry = 0, rz = 0, strip
   if (DRY) { f(); return depth; }
   if (n === 1) { const F = fit(0, 1); if (F) { const [[ux, vx, ex], [uy, vy, ey]] = F; c.save(); c.transform(ux, uy, vx, vy, ex, ey); try { f(); } finally { c.restore(); } } return depth; }
   const big = Math.max(...[[0, 0], [1, 0], [0, 1], [1, 1]].map(([u, v]) => (P(u, v) || [0, 0, 0])[2])); if (!big) return depth;
-  const k = PX * Math.min(4, big), tw = Math.ceil(w * k), th = Math.ceil(h * k), d = _strip;
-  const L = _panes[d] ||= document.createElement('canvas'); if (L.width < tw || L.height < th) { L.width = Math.max(L.width, tw); L.height = Math.max(L.height, th); }
+  const k = PX * 2 ** (Math.round(4 * Math.log2(Math.min(4, big))) / 4), tw = Math.ceil(w * k), th = Math.ceil(h * k), d = _strip;
+  const L = _panes[d] ||= document.createElement('canvas'); if (L.width !== tw || L.height !== th) { L.width = tw; L.height = th; }   // exact size: edges then sample the same texels in every page
   const g = L.getContext('2d'), c0 = c, px0 = PX; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, L.width, L.height); g.setTransform(k, 0, 0, k, 0, 0);
   c = g; PX = k; _strip = d + 1; try { f(); } finally { c = c0; PX = px0; _strip = d; }
   for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, F = fit(a, b); if (!F) continue; const [[ux, vx, ex], [uy, vy, ey]] = F, e = .5 / k;
@@ -154,7 +154,7 @@ const v3 = (h) => hex(h).map((v) => v / 255);
 function foot(name, i, x, y, w, h, o = {}) { const C = CL[name]; if (!C) throw Error('no clip called ' + name); i = cl(Math.floor(i), 0, C.n - 1); if (w <= 0 || h <= 0) return;
   // only the part inside the frame is filtered, at the size it is really shown
   const T = c.getTransform(), S = DRY ? 1 : PX, z = Math.hypot(T.a, T.b); let a0 = 0, b0 = 0, a1 = 1, b1 = 1;
-  if (!T.b && !T.c && T.a > 0 && T.d > 0) { a0 = cl((-T.e / T.a - x) / w); a1 = cl(((W * S - T.e) / T.a - x) / w); b0 = cl((-T.f / T.d - y) / h); b1 = cl(((H * S - T.f) / T.d - y) / h); if (a1 <= a0 || b1 <= b0) return; }
+  if (!_strip && !T.b && !T.c && T.a > 0 && T.d > 0) { a0 = cl((-T.e / T.a - x) / w); a1 = cl(((W * S - T.e) / T.a - x) / w); b0 = cl((-T.f / T.d - y) / h); b1 = cl(((H * S - T.f) / T.d - y) / h); if (a1 <= a0 || b1 <= b0) return; }
   if (DRY) { if (!want.has(name)) want.set(name, new Set()); want.get(name).add(i); return; }
   const bm = C.get(i); if (!bm) return; const vw = w * (a1 - a0), vh = h * (b1 - b0), pw = Math.max(1, Math.min(gc.width, Math.round(vw * z))), ph = Math.max(1, Math.min(gc.height, Math.round(vh * z))), src = o.src || [0, 0, 1, 1];
   let e = tex.get(name); if (!e) { e = { t: gl.createTexture(), bm: null }; tex.set(name, e); } gl.bindTexture(gl.TEXTURE_2D, e.t);
