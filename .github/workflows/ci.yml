@@ -58,7 +58,7 @@ jobs:
         if: runner.os == 'Windows'
         run: choco install ffmpeg -y --no-progress
       - name: Cut-out models
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.throughline/models
           key: models-rvm-isnet-v1
