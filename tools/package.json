@@ -1,7 +1,13 @@
 {
   "name": "throughline-tools",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
-  "bin": { "tl": "tl.mjs" },
-  "dependencies": { "playwright-core": "1.55.1", "sharp": "^0.34.5" }
+  "bin": {
+    "tl": "tl.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "1.55.1",
+    "sharp": "^0.34.5"
+  }
 }

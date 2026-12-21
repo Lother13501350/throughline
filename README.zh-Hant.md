@@ -1,0 +1,128 @@
+# Throughline
+
+[English](README.md) · **繁體中文**
+
+[![CI](https://github.com/Lother13501350/throughline/actions/workflows/ci.yml/badge.svg)](https://github.com/Lother13501350/throughline/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+給 Claude 一個產品名稱，你會拿到一部完整的 30 到 120 秒品牌影片：一個只適合這個產品的視覺比喻、經過去背和改造的真實素材、用程式寫的 2D 動態、配樂與音效、旁白混音，輸出 1080p60。
+
+![框裡的水壺換了價錢和形狀，兩個人拿著變成產品顏色的杯子喝水，最後一整面買家填滿畫面。](docs/film.webp)
+
+<sub>一部 90 秒影片的片段，用這個技能寫下的方法做成。</sub>
+
+它是給 [Claude Code](https://code.claude.com) 用的 [Agent Skill](https://agentskills.io)：一套從研究到交付的流程，加上 `tl` 工具組，負責代理人自己做不到的事，例如把人從影片裡去背、找出音樂的拍點、檢查每一格、算圖。
+
+> **0.1.0 是第一個版本。** 1.0 之前，指令和檔案可能在版本之間改變，[變更紀錄](CHANGELOG.md)會寫清楚。
+
+## 快速開始
+
+需要 [Node](https://nodejs.org) 20 以上、[Python](https://www.python.org) 3.10 以上、[ffmpeg](https://ffmpeg.org) 和 Claude Code。
+
+**1. 安裝技能**（只需一次）：
+
+```sh
+git clone https://github.com/Lother13501350/throughline ~/.claude/skills/throughline
+node ~/.claude/skills/throughline/tools/tl.mjs setup
+```
+
+`setup` 會把工具需要的套件裝進技能資料夾，Python 環境裝進 `~/.throughline`。只有找不到 Chrome 或 Edge 時才會下載無介面的 Chromium。
+
+**2. 檢查電腦。** `selftest` 會用每個工具做一部 4 秒的測試片，逐項檢查結果，約需兩分鐘。
+
+```sh
+node ~/.claude/skills/throughline/tools/tl.mjs selftest
+```
+
+**3. 開始做片。** 在空資料夾打開 Claude Code，輸入：
+
+```
+幫 https://example.com 做一部品牌影片
+```
+
+說要做發表影片、宣傳片、廣告，或要做某部片的下一步時，技能也會啟動。
+
+## 完整流程
+
+| 步驟 | 做什麼 | 你 |
+|---|---|---|
+| 1. 研究 | 讀產品自己的網頁，用一句話寫出它給了別人給不了的東西 | 看那句話 |
+| 2. 比喻 | 從三個不同領域各找一個比喻，用四個問題檢驗 | 看選擇 |
+| 3. 分鏡 | 每個鏡頭的拍點，以及鏡頭裡什麼東西變成下一個鏡頭 | 看分鏡 |
+| 4. 音樂 | 可商用的配樂剪成故事的長度，拍點決定時間 | |
+| 5. 素材 | 影片去背、換色、變成這部片自己的材質 | |
+| 6. 動畫 | 整部片寫成一個以時間為參數的程式 | |
+| 7. 音效 | 畫面上每個接觸都有自己的聲音 | |
+| 8. 檢查 | 工具逐格檢查，修掉弱的地方 | |
+| 9. 預覽 | 一個能離線播放的 HTML 檔 | **同意** |
+| 10. 正式版 | 1080p60 MP4、旁白稿，再混入旁白 | 聽一遍 |
+
+比喻和分鏡一完成就會給你看，但不會停下來等。只在預覽停一次：正式版要整部重算，預覽只要一分鐘。
+
+第 2 步的四個問題：
+
+1. 關掉聲音、拿掉介面，差異還看得出來嗎？
+2. 換成對手的標誌，比喻必須不成立。
+3. 每個主要功能，在這個世界裡都有對應的物件或動作嗎？
+4. 這個世界是從標誌長出來，最後又收回標誌嗎？
+
+## 不會一直重複
+
+技能只帶方法，不帶風格。每部新片都從空白的繪圖工具開始，只有緩動、路徑、文字和素材處理，沒有任何顏色、材質或轉場。[`references/ledger.md`](references/ledger.md) 記下以前的片用過的比喻領域、顏色和招牌轉場，新片不能重複，做完再加上自己的一行。
+
+## 工具
+
+在影片資料夾裡執行 `node <技能>/tools/tl.mjs <指令>`。代理人會自己執行；只打 `tl` 會列出全部指令。
+
+| 指令 | 做什麼 |
+|---|---|
+| `new <資料夾>` | 建立影片資料夾，含頁面、繪圖工具和空白文件 |
+| `posters`、`look` | 素材縮圖總覽，用來挑選到秒 |
+| `clips`、`track` | 素材轉成含遮罩和邊緣距離的去背畫格；追蹤片中某個物件 |
+| `music`、`sound` | 速度、第一拍、每小節能量；建立並量測聲音 |
+| `frames`、`scan` | 靜態畫格；逐格檢查跳格、閃格、靜止過久和文字相撞 |
+| `pack`、`play` | 單檔預覽；像觀眾一樣播到最後，統計延遲的畫格 |
+| `blur`、`render`、`encode`、`final` | 每格動態模糊、算出所有畫格、MP4 加 720p 版本，最後 `qc` |
+| `same`、`qc` | 比較兩次算圖；檢查成品檔案 |
+| `vo-find`、`vo-mix`、`vo-join` | 找出錄音裡的句子、擺放混音、加到影片上 |
+| `setup`、`doctor`、`selftest` | 安裝、檢查、測試 |
+
+## 設定
+
+| 位置 | 內容 |
+|---|---|
+| [`references/taste.md`](references/taste.md) | 長期偏好，例如純黑背景、只做 16:9。改這個檔案就能變成你自己的技能。 |
+| [`references/ledger.md`](references/ledger.md) | 以前的片用過什麼，每做一部就多一行。 |
+| `~/.throughline/local.json` | 單台電腦的設定：`chrome`、`python`，以及取代 `tl final` 的 `final` 指令，例如改到別台機器算圖 |
+| `THROUGHLINE_HOME` | Python 環境和模型的位置，預設 `~/.throughline` |
+| `THROUGHLINE_CHROME`、`THROUGHLINE_PYTHON` | 指定要用的瀏覽器或 Python |
+| `THROUGHLINE_MATTE=portable` | macOS 上也改用開源去背模型 |
+| `THROUGHLINE_GPU` | 瀏覽器的繪圖參數，給特殊顯示卡驅動的算圖主機用 |
+
+## 平台
+
+| | |
+|---|---|
+| macOS（Apple 晶片） | 實際做過影片；CI 測試 |
+| Linux | CI 測試 |
+| Windows | CI 測試，還沒實際做過影片 |
+
+90 秒的正式版在筆電上需要 20 分鐘到幾小時，主要看動態模糊和素材量，製作期間需要約 5 GB 空間。
+
+## 限制
+
+- 工具能量響度、時間和畫面，但量不出音樂對不對味：發布前請完整聽一次。
+- 素材和音樂來自允許商用的來源或你自己提供。來源清單記在每部片的 `docs/`，不會出現在畫面上。
+- 品牌的說法以研究當天官網為準，影片發出前請再確認一次。
+
+## 第三方模型
+
+macOS 用系統內建的 Vision 去背。其他系統，或設定 `THROUGHLINE_MATTE=portable` 時，第一次去背會下載 [Robust Video Matting](https://github.com/PeterL1n/RobustVideoMatting)（人物）和 [IS-Net](https://github.com/xuebinqin/DIS)（物件）。它們不屬於這個 repo，各有自己的授權。
+
+## 參與開發
+
+請看 [CONTRIBUTING.md](CONTRIBUTING.md)。安全問題回報：[SECURITY.md](SECURITY.md)。
+
+## 授權
+
+[MIT](LICENSE)

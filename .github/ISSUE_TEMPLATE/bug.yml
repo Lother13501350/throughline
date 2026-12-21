@@ -1,0 +1,25 @@
+name: Something went wrong
+description: A tool failed, or a film came out wrong
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: The command or request, what you expected, and what you got. Paste the output of the command.
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `node tools/tl.mjs doctor`
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      placeholder: Throughline 0.1.0, macOS 27.0 on Apple silicon
+    validations:
+      required: true

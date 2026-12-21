@@ -1,79 +1,161 @@
 # Throughline
 
-A skill for Claude that makes a complete brand or product film, 30 to 120 seconds, from a product name: research, one visual metaphor, storyboard, processed footage, 2D motion in code, music and sound, a preview you can play in the browser, then the 1080p60 film and a voice-over mix.
+**English** · [繁體中文](README.zh-Hant.md)
 
-It teaches a way of thinking and brings the tools for it. It brings no look: every film starts from an empty canvas, and a ledger of earlier films keeps the next one from repeating them.
+[![CI](https://github.com/Lother13501350/throughline/actions/workflows/ci.yml/badge.svg)](https://github.com/Lother13501350/throughline/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-[中文說明](#中文)
+Give Claude a product name. You get a finished 30 to 120 second brand film: one visual idea that only fits that
+product, real footage cut out and reworked, 2D motion written in code, music and sound design, and a voice-over mix,
+rendered at 1080p60.
 
-## Install
+![A kettle in a frame changes price and shape, two people drink from cups that take on the product's colour, and a grid of buyers fills the screen.](docs/film.webp)
 
-Needs Node 20+, Python 3.10+ and ffmpeg. Then:
+<sub>Moments from a 90-second film made with the method this skill writes down.</sub>
 
-```bash
-git clone <this repository> ~/.claude/skills/throughline
-```
+It is an [Agent Skill](https://agentskills.io) for [Claude Code](https://code.claude.com): a process the agent follows
+from research to delivery, and `tl`, a set of tools for what an agent cannot do by itself, such as cutting people out of
+footage, finding the beat in a track, checking every frame, and rendering.
 
-```bash
+> **0.1.0 is the first release.** Until 1.0, commands and files can change between versions. The
+> [changelog](CHANGELOG.md) says how.
+
+## Quick start
+
+You need [Node](https://nodejs.org) 20 or later, [Python](https://www.python.org) 3.10 or later,
+[ffmpeg](https://ffmpeg.org) and Claude Code.
+
+**1. Install the skill**, once:
+
+```sh
+git clone https://github.com/Lother13501350/throughline ~/.claude/skills/throughline
 node ~/.claude/skills/throughline/tools/tl.mjs setup
 ```
 
-```bash
+`setup` installs the tools' packages into the skill folder and a Python environment into `~/.throughline`. It
+downloads a headless Chromium only if it finds no Chrome or Edge.
+
+**2. Check the computer.** `selftest` makes a four-second film with every tool and checks each result. It takes about
+two minutes.
+
+```sh
 node ~/.claude/skills/throughline/tools/tl.mjs selftest
 ```
 
-`setup` puts everything it downloads in `~/.throughline` (a browser only if you have none). `selftest` makes a four-second film with every tool.
+**3. Ask for a film.** In Claude Code, in an empty folder:
 
-Then ask Claude: *"Make a film for example.com"*.
+```
+Make a brand film for https://example.com
+```
 
-## What you decide
+The skill also starts when you ask for a launch video, a promo or an ad, or for the next step of a film already under
+way.
 
-You hear the idea and see the storyboard early. Claude stops once, at the preview: one HTML file that plays offline. The final is rendered only after you say yes.
+## The whole flow
+
+| Step | What happens | You |
+|---|---|---|
+| 1. Research | The product's own pages, read for what it gives that others don't, in one sentence | see the sentence |
+| 2. Idea | Three metaphors from different fields, tested against four questions | see the choice |
+| 3. Storyboard | Every shot with its beat, and what in it becomes the next shot | see the storyboard |
+| 4. Music | A licensed track cut to the story; its beats become the timing | |
+| 5. Footage | Clips cut out, recoloured and given the film's own material | |
+| 6. Animation | The film written as code, one function of time | |
+| 7. Sound | Effects made for each contact on screen | |
+| 8. Review | Every frame checked by the tools, the weak moments fixed | |
+| 9. Preview | One HTML file that plays offline | **approve** |
+| 10. Final | 1080p60 MP4, a voice-over script, then the voice mix | listen |
+
+The agent shows you the idea and the storyboard as soon as they exist and carries on. It stops once, at the preview: a
+final costs a full render, a preview costs a minute.
+
+The four questions of step 2:
+
+1. With the sound off and the interface removed, is the difference still clear?
+2. Put a rival's logo in. It must stop working.
+3. Does every main feature have an object or an action in this world?
+4. Does the world grow out of the logo and fold back into it?
+
+## Films do not repeat
+
+The skill brings a method and no look. A new film starts from an empty drawing kit: easing, paths, type, footage, and
+no colours, textures or transitions. [`references/ledger.md`](references/ledger.md) lists what earlier films used: field
+of the metaphor, colours, signature transition. A new film may not share them, and adds its own line when it is done.
 
 ## Tools
 
-Run inside a film's folder as `node <skill>/tools/tl.mjs <command>`.
+Run them in a film's folder as `node <skill>/tools/tl.mjs <command>`. The agent does this for you; `tl` alone lists them.
+
+| Command | What it does |
+|---|---|
+| `new <folder>` | a film folder with the page, the drawing kit and empty documents |
+| `posters`, `look` | contact sheets, to choose footage by the second |
+| `clips`, `track` | footage into cut-out frames with mask and edge distance; follow one object through a clip |
+| `music`, `sound` | tempo, first beat and energy per bar; build and measure the soundtrack |
+| `frames`, `scan` | stills; every frame checked for jumps, flashes, stillness and colliding words |
+| `pack`, `play` | the one-file preview; play it to the end like a viewer and count late frames |
+| `blur`, `render`, `encode`, `final` | motion blur per frame, all frames, MP4 and a 720p copy, then `qc` |
+| `same`, `qc` | compare two renders; check the finished file |
+| `vo-find`, `vo-mix`, `vo-join` | find phrases in a recording, place and mix them, add them to the film |
+| `setup`, `doctor`, `selftest` | install, check, test |
+
+How a film folder works:
+
+```
+film.json        length, beat grid, fonts, footage, shots
+src/page.html    the one page every tool opens
+src/kit.js       the drawing kit
+src/look.js      this film's world: colours, materials, objects
+src/film.js      draw(t): the film as a function of time
+audio/sound.py   the soundtrack, built in code
+docs/            idea, storyboard, sources
+```
+
+## Configuration
+
+| Where | What |
+|---|---|
+| [`references/taste.md`](references/taste.md) | standing preferences, for example pure black backgrounds and 16:9 only. Edit it to make the skill yours. |
+| [`references/ledger.md`](references/ledger.md) | what earlier films used. Grows with every film. |
+| `~/.throughline/local.json` | one computer's settings: `chrome`, `python`, and `final`, a command that replaces `tl final`, for example to render on another machine |
+| `THROUGHLINE_HOME` | where the Python environment and models live, `~/.throughline` by default |
+| `THROUGHLINE_CHROME`, `THROUGHLINE_PYTHON` | a browser or Python to use instead of the one found |
+| `THROUGHLINE_MATTE=portable` | use the open cut-out models on macOS too |
+| `THROUGHLINE_GPU` | browser graphics flags, for a render server with an unusual driver |
+
+The render page has a small contract, `window.__setup()`, `window.__frame(t)`, `window.__blur(t)` and `window.DUR`, so
+any renderer that opens a page and takes pictures can render a Throughline film.
+
+## Platforms
 
 | | |
 |---|---|
-| `new` | a new film folder |
-| `posters`, `look` | contact sheets of stock clips |
-| `clips`, `track` | footage into cut-out frames; follow one object |
-| `music`, `sound` | measure tempo and structure; build the soundtrack |
-| `frames`, `scan` | stills; check every frame for jumps, flashes, stillness, colliding words |
-| `pack`, `play` | the one-file preview; play it to the end like a viewer |
-| `final` | footage, motion blur, frames, MP4, checks |
-| `vo-find`, `vo-mix`, `vo-join` | place and mix a voice recording |
-| `setup`, `doctor`, `selftest` | this computer |
+| macOS on Apple silicon | used for real films; tested in CI |
+| Linux | tested in CI |
+| Windows | tested in CI, not yet used for a real film |
 
-## Tested on
+A 90-second final takes from 20 minutes to a few hours on a laptop, mostly depending on motion blur and footage, and
+needs about 5 GB of free disk while it is made.
 
-| | |
-|---|---|
-| macOS, Apple silicon, 8 GB | all tools, with both cut-out engines |
-| Linux | written for it, not tested |
-| Windows | written for it, **not tested** |
+## Limits
 
-On macOS cut-outs use the built-in Vision framework. Elsewhere, or with `"engine": "portable"`, they use [Robust Video Matting](https://github.com/PeterL1n/RobustVideoMatting) for people and [IS-Net](https://github.com/xuebinqin/DIS) for objects, downloaded on first use. Look at their licences before you use them in a product.
+- The tools measure loudness, timing and pictures. Nobody can measure whether music feels right: listen to the film
+  once before you publish it.
+- Footage and music come from sources whose licence allows commercial use, or from you. The skill keeps a list of
+  sources in each film's `docs/` and never puts it on screen.
+- A brand's claims come from its own pages on the day of research. Check them again before a film goes out.
 
-Levels, timing and pictures are measured. Nobody can measure whether music feels right: listen once before you publish.
+## Third-party models
 
-## Make it yours
+On macOS, cut-outs use the system's Vision framework. Elsewhere, or with `THROUGHLINE_MATTE=portable`, the first
+cut-out downloads [Robust Video Matting](https://github.com/PeterL1n/RobustVideoMatting) for people and
+[IS-Net](https://github.com/xuebinqin/DIS) for objects. They are not part of this repository and come with their own
+licences.
 
-- `references/taste.md`: standing preferences. Meant to be edited.
-- `references/ledger.md`: what earlier films used. Grows with every film.
-- `~/.throughline/local.json`: settings for one computer, for example `{"final": "my-render-command"}` to render somewhere else.
+## Contributing
 
-## 中文
+See [CONTRIBUTING.md](CONTRIBUTING.md). Security reports: [SECURITY.md](SECURITY.md).
 
-給 Claude 用的技能：給它一個產品名稱，它會做出一部 30 到 120 秒的完整品牌影片。流程是查資料、找一個只適合這個品牌的視覺比喻、寫分鏡、處理真實素材、用程式做 2D 動畫、配樂與音效，先給你一個能在瀏覽器播放的預覽，你同意後才輸出 1080p60 正式版，最後再混旁白。
+## License
 
-它教的是思考方式，並附上工具，不附任何現成風格。每部片都從空白開始，並且有一份紀錄記下以前的片用過什麼，避免重複。
-
-**安裝**：需要 Node 20 以上、Python 3.10 以上和 ffmpeg，然後執行上面三行指令。
-
-**你要做的決定**：Claude 會先告訴你想法和分鏡，但不會停下來等。它只停一次，就是預覽。
-
-**測試狀況**：macOS（Apple 晶片）完整測過。Linux 和 Windows 有寫支援，但**未實測**。
-
-**改成你自己的**：偏好寫在 `references/taste.md`，用過的點子記在 `references/ledger.md`。
+[MIT](LICENSE)

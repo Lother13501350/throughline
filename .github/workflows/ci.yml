@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: JavaScript parses
+        run: for f in $(git ls-files '*.mjs' '*.js'); do node --check "$f"; done
+      - name: Python compiles
+        run: python -m py_compile $(git ls-files '*.py')
+      - name: JSON parses
+        run: for f in $(git ls-files '*.json'); do python -I -m json.tool "$f" > /dev/null; done
+      - name: Skill front matter, links, no home folders
+        run: python -I .github/scripts/check_skill.py
+
+  selftest:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: ffmpeg (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+      - name: ffmpeg (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ffmpeg
+      - name: ffmpeg (Windows)
+        if: runner.os == 'Windows'
+        run: choco install ffmpeg -y --no-progress
+      - name: Cut-out models
+        uses: actions/cache@v4
+        with:
+          path: ~/.throughline/models
+          key: models-rvm-isnet-v1
+      - name: Set up
+        run: node tools/tl.mjs setup --portable-matte
+      - name: Doctor
+        run: node tools/tl.mjs doctor
+      - name: Self-test
+        run: node tools/tl.mjs selftest
+      # macOS cuts out with Vision by default; the open models are tested there too
+      - name: Self-test with the open cut-out models
+        if: runner.os == 'macOS'
+        run: node tools/tl.mjs selftest --portable-matte
