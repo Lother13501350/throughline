@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-22
+
 ### Added
 
 - A Claude Code plugin, installed with one line. A button above the prompt makes a film of the project you are in, shows
@@ -56,6 +58,7 @@ The first release.
 - Cut-outs with macOS Vision, or with open models on any system.
 - `tl selftest`: a four-second film made with every tool.
 
-[Unreleased]: https://github.com/Lother13501350/throughline/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Lother13501350/throughline/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Lother13501350/throughline/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Lother13501350/throughline/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Lother13501350/throughline/releases/tag/v0.1.0
