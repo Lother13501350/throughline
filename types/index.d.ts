@@ -17,6 +17,8 @@ export type Run = {
   // the files to open
   preview?: string
   final?: string
+  // when the preview that opened by itself was made
+  opened?: number
   // what the finished preview or film is, for the small print
   dur?: number
   shots?: number

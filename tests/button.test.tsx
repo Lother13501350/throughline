@@ -171,13 +171,22 @@ test('the preview plays in the app itself, and in the browser when the app canno
   let shown = 0
   const opened: string[][] = []
   let fails = false
+  let large = false
+  let served = 0
+  on('process.spawn', async function* () {
+    served++
+    yield { stream: 'stdout', text: 'http://127.0.0.1:5123/App_' }
+    yield { stream: 'stdout', text: 'preview.html\n' }
+    return { value: { code: 0, signal: null } } as never
+  })
   on('clock.now', () => ({ value: 1000 }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('tool.call', () => ({ result: {} }))
   on('turn.complete', (_, e) => ({ text: e.answer }))
   on('session.info', () => ({ value: { platform: 'macos', transcriptPath: '/t.jsonl' } as never }))
   on('fs.exists', () => ({ value: true }))
-  on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs: Number.MAX_SAFE_INTEGER, isLink: false } }))
+  let packedAt = 2000
+  on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs: packedAt, isLink: false } }))
   on('fs.read', (_, e) => ({ value: String(e.path).endsWith('now.png') ? ({ base64: PNG } as never) : String(e.path).endsWith('now.json') ? '{"t":1,"shot":1,"shots":1}' : JSON.stringify({ file: 'App' }) }))
   on('process.run', (_, e) => {
     opened.push([...e.argv])
@@ -186,7 +195,7 @@ test('the preview plays in the app itself, and in the browser when the app canno
   on('mcp.call', (_, e) => {
     if (e.tool === 'show_pane') shown++
     else inApp.push(e)
-    return { value: { content: [], isError: fails } }
+    return { value: { content: [], isError: fails || (large && JSON.stringify(e).includes('file:')) } }
   })
   const folder = '/work/my app/film #1'
   await $.session.start({ cwd: '/work/my app', surface: 'desktop', isInteractive: true })
@@ -211,6 +220,30 @@ test('the preview plays in the app itself, and in the browser when the app canno
   await ui.press({ key: 'open-preview' })
   expect(opened.at(-1)?.at(-1)).toBe(`${folder}/delivery/App_preview.html`)
   await ui.unmount()
+
+  // A file too large for the app's browser comes from a local server.
+  fails = false
+  large = true
+  const files = opened.length
+  const again = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  served = 0
+  await again.press({ key: 'open-preview' })
+  await again.unmount()
+  expect(served).toBe(1)
+  expect(JSON.stringify(inApp.at(-1))).toContain('http://127.0.0.1:5123/App_preview.html')
+  expect(opened).toHaveLength(files)
+  large = false
+
+  // A change that is not packed yet leaves the old preview where it is; the new one opens.
+  fails = false
+  const before = inApp.length
+  await $.tool.call({ tool: 'Write', file_path: `${folder}/src/film.js`, content: '//' })
+  await $.turn.complete({ turnId: 't2', reason: 'answer', answer: '', durationMs: 1, isAborted: false })
+  expect(inApp).toHaveLength(before)
+  packedAt = 3000
+  await $.tool.call({ tool: 'Bash', command: 'node /s/tools/tl.mjs pack' })
+  await $.turn.complete({ turnId: 't3', reason: 'answer', answer: '', durationMs: 1, isAborted: false })
+  expect(inApp).toHaveLength(before + 1)
 })
 
 test('stop ends the running turn and offers to continue', async ($, on) => {

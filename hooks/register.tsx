@@ -216,11 +216,43 @@ async function still($: EngineInterface, film: string, dur: number): Promise<str
   return exitCode === 0 && stdout ? stdout : undefined
 }
 
+// The address of a local server for one file, started once and kept until the session ends.
+const served = new Map<string, Promise<string | undefined>>()
+function serve($: EngineInterface, file: string): Promise<string | undefined> {
+  const known = served.get(file)
+  if (known) return known
+  const address = new Promise<string | undefined>((resolve) => {
+    void (async () => {
+      try {
+        let said = ''
+        for await (const { stream, text } of $.process.spawn({ argv: ['node', `${$.plugin.root}/tools/serve.mjs`, file] })) {
+          if (stream !== 'stdout') continue
+          said += text
+          const url = /(http:\S+)\s/.exec(said)?.[1]
+          if (url) resolve(url)
+        }
+      } catch {
+        // Without it the preview opens in the computer's browser.
+      }
+      served.delete(file)
+      resolve(undefined)
+    })()
+  })
+  served.set(file, address)
+  return address
+}
+
 // Opens the preview in the desktop app's own browser and brings that column on screen: a page opened in a closed
 // column stays out of sight. False when the app did not open it.
 async function playBeside($: EngineInterface, file: string): Promise<boolean> {
   const url = `file://${file.startsWith('/') ? '' : '/'}${encodeURI(file).replace(/#/g, '%23').replace(/\?/g, '%3F')}`
-  const opened = await $.mcp.call('Claude Browser', 'preview_start', { url }).catch(() => undefined)
+  const open = (address: string) => $.mcp.call('Claude Browser', 'preview_start', { url: address }).catch(() => undefined)
+  let opened = await open(url)
+  // It takes no file over 20 MB, which a film with much footage is: that one it gets from a small local server.
+  if (opened?.isError) {
+    const address = await serve($, file)
+    opened = address ? await open(address) : undefined
+  }
   if (!opened || opened.isError) return false
   await $.mcp.call('ccd_view', 'show_pane', { pane: 'preview' }).catch(() => undefined)
   return true
@@ -303,16 +335,20 @@ export const register: Register = (on, options) => {
     if (!film) return result
     const F = parse<{ file: string; h: number; fps: number; dur: number; shots: unknown[] }>(await $.fs.read(`${film}/film.json`).catch(() => ''))
     if (!F.file) return result
-    const fresh = async (p: string) => ((await $.fs.stat(p).catch(() => undefined))?.mtimeMs ?? 0) >= r.since
+    const madeAt = async (p: string) => (await $.fs.stat(p).catch(() => undefined))?.mtimeMs ?? 0
     const preview = `${film}/delivery/${F.file}_preview.html`, final = `${film}/delivery/${F.file}_${F.h || 1080}p${F.fps || 60}.mp4`
     const made = { film, preview, dur: F.dur ?? 0, shots: F.shots?.length ?? 0 }
     // Once the final is asked for, only the final ends the run.
     if (r.step >= 11) {
-      if (await fresh(final)) await update($, run, (x): Run => ({ ...x, ...made, phase: 'done', final, format: `${F.h || 1080}p${F.fps || 60}` }))
-    } else if (await fresh(preview)) {
-      await update($, run, (x): Run => ({ ...x, ...made, phase: 'preview' }))
-      // Where there is no such browser this does nothing; a session that is not on screen names no surface to ask for.
-      await playBeside($, preview)
+      if ((await madeAt(final)) >= r.since) await update($, run, (x): Run => ({ ...x, ...made, phase: 'done', final, format: `${F.h || 1080}p${F.fps || 60}` }))
+      return result
+    }
+    const at = await madeAt(preview)
+    if (at >= r.since) {
+      await update($, run, (x): Run => ({ ...x, ...made, phase: 'preview', opened: at }))
+      // Only a preview not opened yet: a turn that changed nothing in it must not bring it up again. Where there is no
+      // such browser this does nothing; a session that is not on screen names no surface to ask for.
+      if (at !== r.opened) await playBeside($, preview)
     }
     return result
   })
