@@ -98,14 +98,20 @@ const FILES: [RegExp, number][] = [
 const CONCEPT = /\/docs\/01_concept\.md$/
 const FOLDER = /\/(docs|src|audio)\/[^/]+$/
 
-// `tl new` begins a new film; nothing else does.
-export const startsFilm = (command: string): boolean => /tl\.mjs["']?\s+new\b/.test(command)
-
-export const stepOfCommand = (command: string): number => {
-  let step = 0
-  for (const m of command.matchAll(/tl\.mjs["']?\s+([a-z][a-z-]*)/g)) step = Math.max(step, COMMANDS[m[1] ?? ''] ?? 0)
-  return step
+// The tl commands a shell command runs. Claude often names the tool first, `tl(){ node …/tl.mjs "$@"; }` or
+// `TL="node …/tl.mjs"`, and then runs `tl pack` or `$TL pack`: those names count where a command can stand.
+export const tlCommands = (command: string): string[] => {
+  const names = [
+    ...[...command.matchAll(/([A-Za-z_]\w*)\s*\(\)\s*\{[^}]*tl\.mjs/g)].map((m) => `(?:^|[;&|({\\n]|\\b(?:do|then|else|time)\\s)\\s*${m[1]}`),
+    ...[...command.matchAll(/(?:^|[\s;&(])([A-Za-z_]\w*)=(?:"[^"\n]*tl\.mjs"|'[^'\n]*tl\.mjs'|[^\s;"']*tl\.mjs)/g)].map((m) => `\\$(?:${m[1]}\\b|\\{${m[1]}\\})["']?`),
+  ]
+  return [...command.matchAll(new RegExp(`(?:${['tl\\.mjs["\']?', ...names].join('|')})\\s+([a-z][a-z-]*)`, 'g'))].map((m) => m[1] ?? '')
 }
+
+// `tl new` begins a new film; nothing else does.
+export const startsFilm = (command: string): boolean => tlCommands(command).includes('new')
+
+export const stepOfCommand = (command: string): number => Math.max(0, ...tlCommands(command).map((name) => COMMANDS[name] ?? 0))
 
 // Moves the run forward. `tl new`, or work seen while idle, starts a new run; a finished film stays finished
 // through the work that follows it (quality check, voice), and any other work picks the film up again.

@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { stepOfCommand } from '../hooks/register'
+import { startsFilm, stepOfCommand } from '../hooks/register'
 
 const BAND = {
   plugin: 'throughline',
@@ -18,6 +18,18 @@ const PANEL = {
 const FILM = '/work/app/film'
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
 const SURFACES = ['terminal', 'desktop'] as const
+
+test('the short names Claude gives the tool count too', () => {
+  const fn = 'tl(){ node "$HOME/.claude/skills/throughline/tools/tl.mjs" "$@"; }'
+  expect(stepOfCommand(`${fn}\ntl sound > work/s.log 2>&1 && tl frames work/a.jpg 2 && tl pack 2>&1 | tail -3`)).toBe(10)
+  expect(stepOfCommand(`${fn}; ( tl music audio/in/a.wav ) & for i in 1 2; do tl clips a; done; wait`)).toBe(6)
+  expect(stepOfCommand('TL="node /x/tools/tl.mjs"; cd film && $TL final')).toBe(11)
+  expect(stepOfCommand('T=/x/tools/tl.mjs; node "$T" look work/a.jpg; node ${T} sound')).toBe(8)
+  expect(startsFilm('TL="node /x/tools/tl.mjs"; $TL new film "App"')).toBe(true)
+  // Only what runs counts: not a word in a text, not another tool of that name.
+  expect(stepOfCommand(`${fn}; echo "then run tl final"`)).toBe(0)
+  expect(stepOfCommand('tl final')).toBe(0)
+})
 
 test('tl commands map to the steps of the process', () => {
   expect(stepOfCommand('cd film && node ~/.claude/skills/throughline/tools/tl.mjs music audio/in/a.wav')).toBe(5)
@@ -70,7 +82,7 @@ for (const surface of SURFACES) {
     await ui.unmount()
 
     // The preview is packed and the turn ends: the row offers the preview and the final.
-    await $.tool.call({ tool: 'Bash', command: `cd ${FILM} && node /s/tools/tl.mjs pack` })
+    await $.tool.call({ tool: 'Bash', command: `cd ${FILM}; tl(){ node /s/tools/tl.mjs "$@"; }; tl pack` })
     await $.turn.complete({ turnId: 't1', reason: 'answer', answer: '', durationMs: 1, isAborted: false })
     ui = await $.ui.mount({ ...BAND, surface })
     expect(await ui.find({ key: 'open-preview' })).toBeDefined()
