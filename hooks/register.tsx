@@ -300,13 +300,13 @@ export const register: Register = (on, options) => {
     const button = (a: Action) => pill({ Box, Text, Button }, night, a)
     const steps = night && Svg ? (
       <Button key="panel" label={L.panel} plain onPress={async (press) => { await togglePanel($, press.surface) }}>
-        <Svg source={PANEL_ICON} alt={L.panel} width={24} height={24} />
+        <Svg source={PANEL_ICON} alt={L.panel} width={20} height={20} />
       </Button>
     ) : (
       <Button key="panel" label={L.panel} onPress={async (press) => { await togglePanel($, press.surface) }} />
     )
     // The dark ground stays inside the row's own edges: past them it would cover another plugin's row.
-    const ground = night ? { backgroundColor: NIGHT, borderStyle: 'round', borderColor: LINE, paddingX: 'md' as const, paddingY: 'sm' as const } : {}
+    const ground = night ? { backgroundColor: NIGHT, borderStyle: 'round', borderColor: LINE, paddingX: 'md' as const, paddingY: 'xs' as const } : {}
 
     if (r.phase === 'idle') {
       return (
