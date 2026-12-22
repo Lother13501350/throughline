@@ -168,6 +168,7 @@ test('Make in a new chat waits for the first message and goes with it', async ($
 
 test('the preview plays in the app itself, and in the browser when the app cannot', async ($, on) => {
   const inApp: unknown[] = []
+  let shown = 0
   const opened: string[][] = []
   let fails = false
   on('clock.now', () => ({ value: 1000 }))
@@ -177,13 +178,14 @@ test('the preview plays in the app itself, and in the browser when the app canno
   on('session.info', () => ({ value: { platform: 'macos', transcriptPath: '/t.jsonl' } as never }))
   on('fs.exists', () => ({ value: true }))
   on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs: Number.MAX_SAFE_INTEGER, isLink: false } }))
-  on('fs.read', () => ({ value: JSON.stringify({ file: 'App' }) }))
+  on('fs.read', (_, e) => ({ value: String(e.path).endsWith('now.png') ? ({ base64: PNG } as never) : String(e.path).endsWith('now.json') ? '{"t":1,"shot":1,"shots":1}' : JSON.stringify({ file: 'App' }) }))
   on('process.run', (_, e) => {
     opened.push([...e.argv])
     return { value: { exitCode: 0, stdout: '', stderr: '' } as never }
   })
   on('mcp.call', (_, e) => {
-    inApp.push(e)
+    if (e.tool === 'show_pane') shown++
+    else inApp.push(e)
     return { value: { content: [], isError: fails } }
   })
   const folder = '/work/my app/film #1'
@@ -192,9 +194,18 @@ test('the preview plays in the app itself, and in the browser when the app canno
   await $.tool.call({ tool: 'Bash', command: 'node /s/tools/tl.mjs pack' })
   await $.turn.complete({ turnId: 't1', reason: 'answer', answer: '', durationMs: 1, isAborted: false })
 
+  // It opens by itself once it is ready, and again from the button.
+  expect(inApp).toHaveLength(1)
+  expect(JSON.stringify(inApp)).toContain('file:///work/my%20app/film%20%231/delivery/App_preview.html')
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'open-preview' })
-  expect(JSON.stringify(inApp)).toContain('file:///work/my%20app/film%20%231/delivery/App_preview.html')
+  // The picture itself is a play button, in the row and in the panel.
+  await ui.press({ key: 'play' })
+  const pane = await $.ui.mount({ ...PANEL, surface: 'desktop' })
+  await pane.press({ key: 'play' })
+  await pane.unmount()
+  expect(inApp).toHaveLength(4)
+  expect(shown).toBe(4)
   expect(opened).toHaveLength(0)
   fails = true
   await ui.press({ key: 'open-preview' })

@@ -3,10 +3,10 @@
 // (the tl commands it runs, the film documents it writes), up to the preview and the film.
 // A side panel shows the same film larger: its latest frame and all eleven steps.
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register } from 'claude-code'
+import type { EngineInterface, Register, RenderNode } from 'claude-code'
 
 import type { Frame, Run } from '../types'
-import { INK, LINE, MUTED, NIGHT, ORANGE, ORANGE_LIT, PANEL_ICON, REC, clock, code, emptyFrame, mark, ruler, rulerText } from './look'
+import { INK, LINE, MUTED, NIGHT, ORANGE, ORANGE_LIT, PANEL_ICON, PLAY, REC, clock, code, emptyFrame, mark, ruler, rulerText } from './look'
 
 const IDLE: Run = { phase: 'idle', step: 0, since: 0, conceptWrites: 0 }
 const run = atom({ plugin: 'throughline', key: 'run' } as const, IDLE)
@@ -216,14 +216,19 @@ async function still($: EngineInterface, film: string, dur: number): Promise<str
   return exitCode === 0 && stdout ? stdout : undefined
 }
 
-// The preview plays in the desktop app's own browser, beside the chat; anywhere else, or if that fails, in the
-// computer's browser.
+// Opens the preview in the desktop app's own browser and brings that column on screen: a page opened in a closed
+// column stays out of sight. False when the app did not open it.
+async function playBeside($: EngineInterface, file: string): Promise<boolean> {
+  const url = `file://${file.startsWith('/') ? '' : '/'}${encodeURI(file).replace(/#/g, '%23').replace(/\?/g, '%3F')}`
+  const opened = await $.mcp.call('Claude Browser', 'preview_start', { url }).catch(() => undefined)
+  if (!opened || opened.isError) return false
+  await $.mcp.call('ccd_view', 'show_pane', { pane: 'preview' }).catch(() => undefined)
+  return true
+}
+
+// Anywhere but the desktop app, or if that fails, the preview opens in the computer's browser.
 async function openPreview($: EngineInterface, surface: string, file: string | undefined, missing: string) {
-  if (surface === 'desktop' && file && (await $.fs.exists(file).catch(() => false))) {
-    const url = `file://${file.startsWith('/') ? '' : '/'}${encodeURI(file).replace(/#/g, '%23').replace(/\?/g, '%3F')}`
-    const opened = await $.mcp.call('Claude Browser', 'preview_start', { url }).catch(() => undefined)
-    if (opened && !opened.isError) return
-  }
+  if (surface === 'desktop' && file && (await $.fs.exists(file).catch(() => false)) && (await playBeside($, file))) return
   return openFile($, file, missing)
 }
 
@@ -304,7 +309,11 @@ export const register: Register = (on, options) => {
     // Once the final is asked for, only the final ends the run.
     if (r.step >= 11) {
       if (await fresh(final)) await update($, run, (x): Run => ({ ...x, ...made, phase: 'done', final, format: `${F.h || 1080}p${F.fps || 60}` }))
-    } else if (await fresh(preview)) await update($, run, (x): Run => ({ ...x, ...made, phase: 'preview' }))
+    } else if (await fresh(preview)) {
+      await update($, run, (x): Run => ({ ...x, ...made, phase: 'preview' }))
+      // Where there is no such browser this does nothing; a session that is not on screen names no surface to ask for.
+      await playBeside($, preview)
+    }
     return result
   })
 
@@ -322,6 +331,18 @@ export const register: Register = (on, options) => {
           <Text color={a.main ? '#FFFFFF' : INK} weight="semibold" wrap="truncate-end">{a.main && a.key !== 'start' ? `${a.label} →` : a.label}</Text>
         </Box>
       </Button>
+    )
+  }
+
+  // Once there is a preview, the desktop's picture plays it: a play button, and all of the picture can be pressed.
+  const playOver = (ui: Pick<ReturnType<EngineInterface['ui']['resolve']>, 'Box' | 'Button'>, face: RenderNode, columns: number, rows: number, play: (surface: string) => unknown) => {
+    const { Box, Button } = ui
+    return (
+      <Box position="absolute" top={0} left={0}>
+        <Button key="play" label={L.openPreview} plain onPress={async (press) => { await play(press.surface) }}>
+          <Box width={columns} height={rows} alignItems="center" justifyContent="center">{face}</Box>
+        </Button>
+      </Box>
     )
   }
 
@@ -375,11 +396,17 @@ export const register: Register = (on, options) => {
     }
 
     const png = night ? await pixels($, r) : undefined
+    const play = (surface: string) => openPreview($, surface, r.preview, L.noFile)
     // One red light while the film is being made: in the empty picture, or beside the step once there is a picture.
     const isMaking = r.phase === 'working' && !r.asked && e.props.isWorking
     return (
       <Box gap="md" alignItems="center" {...ground}>
-        {night && Svg && (png ? <Image key="frame" source={{ png }} columns={14} rows={3} alt={L.frame} /> : <Svg source={emptyFrame(isMaking, NIGHT)} alt={L.noFrame} width={107} height={60} isInteractive={isMaking} />)}
+        {night && Svg && (png ? (
+          <Box position="relative" flexShrink={0}>
+            <Image key="frame" source={{ png }} columns={14} rows={3} alt={L.frame} />
+            {r.phase === 'preview' && playOver({ Box, Button }, <Svg source={PLAY} alt={L.openPreview} width={26} height={26} />, 14, 3, play)}
+          </Box>
+        ) : <Svg source={emptyFrame(isMaking, NIGHT)} alt={L.noFrame} width={107} height={60} isInteractive={isMaking} />)}
         <Box flexDirection="column" flexGrow={1} flexShrink={1} gap={night ? 'xs' : 0}>
           <Box gap="sm" alignItems="center">
             {isMaking && (night && Svg ? png && <Svg source={REC} alt="" width={10} height={10} isInteractive /> : <Text color={ORANGE}>●</Text>)}
@@ -430,6 +457,7 @@ export const register: Register = (on, options) => {
       )
     }
     const png = await pixels($, r)
+    const play = (surface: string) => openPreview($, surface, r.preview, L.noFile)
     const isMaking = r.phase === 'working' && !r.asked && isBusy
     const isMarkLive = isMaking && png !== undefined
     const columns = Math.max(16, Math.min(e.props.bodyColumns - (night ? 4 : 0), 48))
@@ -441,7 +469,12 @@ export const register: Register = (on, options) => {
           {Svg && <Svg source={mark(isMarkLive, night ? NIGHT : undefined)} alt="" width={18} height={18} isInteractive={isMarkLive} />}
           <Text mono weight="medium" size="footnote" {...ink}>THROUGHLINE</Text>
         </Box>
-        {png ? <Image key="frame" source={{ png }} columns={columns} rows={rows} alt={L.frame} /> : Svg ? <Svg source={emptyFrame(isMaking, night ? NIGHT : undefined)} alt={L.noFrame} isInteractive={isMaking} /> : null}
+        {png ? (
+          <Box position="relative">
+            <Image key="frame" source={{ png }} columns={columns} rows={rows} alt={L.frame} />
+            {night && Svg && r.phase === 'preview' && playOver({ Box, Button }, <Svg source={PLAY} alt={L.openPreview} width={48} height={48} />, columns, rows, play)}
+          </Box>
+        ) : Svg ? <Svg source={emptyFrame(isMaking, night ? NIGHT : undefined)} alt={L.noFrame} isInteractive={isMaking} /> : null}
         <Text mono size="footnote" {...faint}>{w.small || (png ? w.head : L.noFrame.toUpperCase())}</Text>
         <Box flexDirection="column" gap={night ? 'xs' : 0}>
           {L.steps.map((name, i) => {

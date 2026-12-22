@@ -12,7 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
   English or Traditional Chinese (`language` option). Pressed in a new, empty chat, it begins with the first message.
 - A side panel, opened from the same row: the latest still of the film, all eleven steps and the buttons for the moment.
 - Motiarc's mark on the row and the panel, with its red light blinking while Claude is making the film.
-- In the desktop app, **Open preview** plays the preview beside the chat.
+- In the desktop app the preview opens beside the chat as soon as it is ready, and again from its picture or **Open preview**.
 - `tl frames` keeps a small copy of the still it drew last (`work/now.png`), which the row and the panel show. A finished
   film shows a still of itself.
 

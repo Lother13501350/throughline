@@ -15,6 +15,8 @@ export const mark = (isLive: boolean, ground?: string): string =>
   svg(1250.2, 1250.2, `${isLive ? live(100) + under(1250.2, 1250.2, ground) : ''}<g fill="none" stroke="${INK}" stroke-width="105.9" stroke-linecap="square"><path class="a" d="M173.9 476.4V173.9H476.4"/><path class="b" d="M773.8 173.9H1076.3V476.4"/><path class="c" d="M1076.3 773.8V1076.3H773.8"/><path class="d" d="M476.4 1076.3H173.9V773.8"/></g><circle class="r" cx="625.1" cy="625.1" r="156.3" fill="${ORANGE}"/>`)
 // The dot alone, before the step's name.
 export const REC = svg(10, 10, `${live(0)}${under(10, 10, NIGHT)}<circle class="r" cx="5" cy="5" r="4" fill="${ORANGE}"/>`)
+// The play button over the picture once there is a preview.
+export const PLAY = svg(44, 44, `<circle cx="22" cy="22" r="21" fill="#fff"/><path d="M17.5 13.5v17L32 22z" fill="${NIGHT}"/>`)
 export const PANEL_ICON = svg(24, 24, `<rect x=".5" y=".5" width="23" height="23" rx="11.5" fill="${NIGHT}" stroke="${LINE}"/><rect x="7" y="7.5" width="10" height="9" rx="1.5" fill="none" stroke="${INK}"/><path d="M13.5 7.5v9" stroke="${INK}"/>`)
 // The place of the picture before there is one; while the film is being made, a camera that is recording.
 export const emptyFrame = (isLive: boolean, ground?: string): string =>
