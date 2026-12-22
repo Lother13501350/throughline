@@ -5,6 +5,8 @@
 [![CI](https://github.com/Lother13501350/throughline/actions/workflows/ci.yml/badge.svg)](https://github.com/Lother13501350/throughline/actions/workflows/ci.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
+> **不想自己跑？** 同一位作者做的 [Motiarc](https://motiarc.com/go/throughline-readme) 可以替你把影片做出來。說說你的生意就能開始，第一支片的預覽免費。這個技能本身免費、開源。
+
 給 Claude 一個產品名稱，你會拿到一部完整的品牌影片，長度由內容決定：一個只適合這個產品的構想（實體比喻、跳出螢幕的介面，或兩者結合），從真實標誌倒推設計，經過去背和改造的真實素材，用程式寫的 2D 與空間動態，配樂與音效，旁白混音，輸出 1080p60。
 
 ![框裡的水壺換了價錢和形狀，兩個人拿著變成產品顏色的杯子喝水，最後一整面買家填滿畫面。](docs/film.webp)

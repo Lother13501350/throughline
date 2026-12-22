@@ -5,6 +5,10 @@
 [![CI](https://github.com/Lother13501350/throughline/actions/workflows/ci.yml/badge.svg)](https://github.com/Lother13501350/throughline/actions/workflows/ci.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
+> **Rather not run it yourself?** [Motiarc](https://motiarc.com/go/throughline-readme),
+> from the maker of Throughline, makes the film for you. Tell it about your business; the preview of your first film is
+> free. The skill itself is free and open source.
+
 Give Claude a product name. You get a finished brand film, as long as its content needs: one idea that only fits that
 product (a physical metaphor, an interface freed from the screen, or both), planned backwards from the real logo, real
 footage cut out and reworked, 2D and spatial motion written in code, music and sound design, and a voice-over mix,
