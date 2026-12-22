@@ -38,7 +38,7 @@ const WORDS = {
     panel: 'Steps',
     noFrame: 'No frame yet',
     frame: 'The latest frame of the film',
-    about: 'Press Make: Claude reads the project, finds the idea, makes every shot, and stops at a preview for you.',
+    about: 'One press: Claude reads the project, finds the idea, makes every shot, and stops at a preview for you.',
     noFile: 'The file is not there any more.',
     ask:
       "Make a film of this project with the throughline skill. First read the project itself (its README, interface, copy and logo files) to learn what it is and how people use it. Check the computer with the skill's doctor and run its setup if something is missing, then follow the skill's process. Stop at the HTML preview and wait for me.",
@@ -68,7 +68,7 @@ const WORDS = {
     panel: '步驟',
     noFrame: '還沒有畫面',
     frame: '影片最新的一格畫面',
-    about: '按「製作」，Claude 會讀這個專案、想出構想、做好每個鏡頭，做到預覽就停下來等你。',
+    about: '按一下，Claude 會讀這個專案、想出構想、做好每個鏡頭，做到預覽就停下來等你。',
     noFile: '找不到這個檔案了。',
     ask: '用 throughline skill 為這個專案做一部影片。先讀這個專案本身（README、介面、文案、logo 檔），弄清楚它是什麼、大家怎麼用它。先用 skill 的 doctor 檢查電腦，缺什麼就跑 setup 裝好，再照 skill 的流程做。做到 HTML 預覽就停下來等我。',
     askResume: '從剛才停下的地方繼續做這部影片。',
@@ -308,11 +308,15 @@ export const register: Register = (on, options) => {
     // The dark ground stays inside the row's own edges: past them it would cover another plugin's row.
     const ground = night ? { backgroundColor: NIGHT, borderStyle: 'round', borderColor: LINE, paddingX: 'md' as const, paddingY: 'sm' as const } : {}
 
-    // Before a film there is one button and nothing else; the terminal and VS Code name it, having no colour of its own.
     if (r.phase === 'idle') {
       return (
-        <Box gap="sm" alignItems="center">
-          {!night && <Text dimColor>Throughline</Text>}
+        <Box gap="sm" alignItems="center" {...ground}>
+          {Svg && <Svg source={MARK} alt="" width={14} height={14} />}
+          <Text mono weight="medium" size="footnote" {...ink}>THROUGHLINE</Text>
+          <Box flexGrow={1} />
+          {night && Svg && e.props.bodyColumns >= 84 && <Svg source={ruler(0)} alt="" width={200} height={10} />}
+          {e.props.bodyColumns >= 56 && <Text mono size="footnote" {...faint}>● 00:00:00:00</Text>}
+          {steps}
           {can.map(button)}
         </Box>
       )
@@ -403,7 +407,7 @@ export const register: Register = (on, options) => {
         {Svg ? <Svg source={ruler(w.n)} alt={L.progress(w.n)} width={200} height={10} /> : <Text color={ORANGE}>{rulerText(w.n)}</Text>}
         <Text size="footnote" {...faint}>{r.phase === 'idle' ? L.about : r.phase === 'preview' ? L.change : w.line}</Text>
         <Box gap="sm" flexWrap="wrap">
-          {actions($, L, r, turnId).filter((a) => a.key !== 'start' && (a.key !== 'stop' || isBusy)).map((a) => pill({ Box, Text, Button }, night, a))}
+          {actions($, L, r, turnId).filter((a) => a.key !== 'stop' || isBusy).map((a) => pill({ Box, Text, Button }, night, a))}
         </Box>
       </Box>
     )

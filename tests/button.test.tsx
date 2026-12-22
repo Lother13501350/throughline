@@ -201,18 +201,16 @@ for (const surface of [...SURFACES, 'vscode', 'mobile'] as const) {
     })
     await $.session.start({ cwd: '/work/app', surface, isInteractive: true })
 
-    // Before a film the row has one button; a panel still open says what it does and does not repeat it.
-    const band = await $.ui.mount({ ...BAND, surface })
-    expect(await band.find({ key: 'panel' })).toBeUndefined()
+    // Before a film: all eleven steps, and what one press does.
+    let band = await $.ui.mount({ ...BAND, surface })
+    await band.press({ key: 'panel' })
+    expect([...open]).toEqual(['film'])
     let pane = await $.ui.mount({ ...PANEL, surface })
     expect(await pane.find({ type: 'Text', text: /^S11$/ })).toBeDefined()
     expect(await pane.find({ type: 'Text', text: /stops at a preview for you/ })).toBeDefined()
     expect(await pane.find({ type: 'Image' })).toBeUndefined()
-    expect(await pane.find({ key: 'start' })).toBeUndefined()
+    await pane.press({ key: 'start' })
     await pane.unmount()
-    await band.press({ key: 'start' })
-    await band.press({ key: 'panel' })
-    expect([...open]).toEqual(['film'])
     await $.turn.start({ turnId: 't1', text: '' } as never)
 
     // A still drawn with tl frames shows up with its shot.

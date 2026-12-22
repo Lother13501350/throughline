@@ -35,14 +35,14 @@ You need [Node](https://nodejs.org) 20.9 or later, [Python](https://www.python.o
 Answer `y` to add the marketplace, then choose a scope. In the desktop app, where `/plugin` does not run, click **+**
 next to the prompt box, then **Plugins**, **Add marketplace** with `Lother13501350/throughline`, then **Add plugin**.
 
-**2. Press the button.** Open Claude Code in your project. Above the prompt box is one button, **Make**. Press it, and
-Claude reads the project (its README, interface, copy and logo files), checks the computer and installs what the tools
-need, then works through the steps. The row shows the step it has reached and has a **Stop** button. It stops at the
-HTML preview: the row then has **Open preview**, and **Make the final** once you are happy. To change something, say so
-in the prompt box.
+**2. Press the button.** Open Claude Code in your project. Above the prompt box is a row with a **Make** button. Press
+it, and Claude reads the project (its README, interface, copy and logo files), checks the computer and installs what the
+tools need, then works through the steps. The row shows the step it has reached and has a **Stop** button. It stops at
+the HTML preview: the row then has **Open preview**, and **Make the final** once you are happy. To change something, say
+so in the prompt box.
 
-While a film is under way, **Steps** in the row (a panel icon in the desktop app) opens a side panel with the latest
-still of your film and all eleven steps. Press it again to close the panel.
+**Steps** in the row (a panel icon in the desktop app) opens a side panel with the latest still of your film and all
+eleven steps. Press it again to close the panel.
 
 You can also just ask, without the button:
 
