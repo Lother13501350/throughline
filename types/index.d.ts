@@ -8,6 +8,8 @@ export type Run = {
   step: number
   // when the film was started, so older files in the folder do not count
   since: number
+  // a request a button sent whose turn has not begun yet
+  asked?: string
   // writes to docs/01_concept.md: the first is research, a later one the idea
   conceptWrites: number
   // the film folder, once known (absolute)

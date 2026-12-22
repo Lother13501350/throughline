@@ -24,6 +24,8 @@ const WORDS = {
     shots: (n: number) => (n === 1 ? '1 shot' : `${n} shots`),
     progress: (n: number) => `Step ${n} of 11`,
     waiting: 'Waiting for your answer below',
+    begins: 'Send a message below to begin',
+    queued: 'Starts after this answer',
     stop: 'Stop',
     stopped: 'Stopped',
     resume: 'Continue',
@@ -44,6 +46,7 @@ const WORDS = {
       "Make a film of this project with the throughline skill. First read the project itself (its README, interface, copy and logo files) to learn what it is and how people use it. Check the computer with the skill's doctor and run its setup if something is missing, then follow the skill's process. Stop at the HTML preview and wait for me.",
     askResume: 'Continue the film from where you stopped.',
     askFinal: 'I played the preview and it is approved. Make the final.',
+    pressed: (ask: string) => `Before this message the user pressed a button above the prompt, which asks for this: "${ask}" Begin it now; if the message says anything about the film, follow it.`,
   },
   'zh-Hant': {
     start: '製作',
@@ -54,6 +57,8 @@ const WORDS = {
     shots: (n: number) => `${n} 個鏡頭`,
     progress: (n: number) => `第 ${n} 步，共 11 步`,
     waiting: '在等你回答，請在下方輸入',
+    begins: '在下方傳一句話就開始',
+    queued: '這次回答完就開始',
     stop: '停下來',
     stopped: '已停下',
     resume: '繼續',
@@ -73,6 +78,7 @@ const WORDS = {
     ask: '用 throughline skill 為這個專案做一部影片。先讀這個專案本身（README、介面、文案、logo 檔），弄清楚它是什麼、大家怎麼用它。先用 skill 的 doctor 檢查電腦，缺什麼就跑 setup 裝好，再照 skill 的流程做。做到 HTML 預覽就停下來等我。',
     askResume: '從剛才停下的地方繼續做這部影片。',
     askFinal: '預覽我看過了，可以。開始做正式版。',
+    pressed: (ask: string) => `使用者在傳這句話之前，先按了輸入框上方的按鈕，要求是：「${ask}」請現在就開始做；這句話如果提到影片要怎麼做，就照著做。`,
   },
 } as const
 type Words = (typeof WORDS)[keyof typeof WORDS]
@@ -122,7 +128,7 @@ async function advance($: EngineInterface, step: number, film?: string, concept 
     const base: Run = r.phase === 'idle' || isNew ? { ...IDLE, phase: 'working', since: now } : { ...r, phase: 'working' }
     const writes = base.conceptWrites + (concept ? 1 : 0)
     const reached = concept ? (writes > 1 ? 2 : 1) : step
-    return { ...base, conceptWrites: writes, step: Math.max(base.step, reached), film: film ?? base.film }
+    return { ...base, asked: undefined, conceptWrites: writes, step: Math.max(base.step, reached), film: film ?? base.film }
   })
 }
 
@@ -160,16 +166,18 @@ function parse<T extends object>(text: string): Partial<T> {
   }
 }
 
-// Sends a request as the person's own and follows it; from a finished or empty row it begins a new run.
+// Sends a request as the person's own and follows it; from a finished or empty row it begins a new run. In a new
+// chat the app has open but not started, the request never arrives: it stays in `asked` and goes with the first message.
 async function send($: EngineInterface, text: string) {
   const now = await $.clock.now()
-  await update($, run, (x): Run => (x.phase === 'idle' || x.phase === 'done' ? { ...IDLE, phase: 'working', step: 1, since: now } : { ...x, phase: 'working' }))
-  await $.prompt.submit({ text, asUser: true })
+  await update($, run, (x): Run => (x.phase === 'idle' || x.phase === 'done' ? { ...IDLE, phase: 'working', step: 1, since: now, asked: text } : { ...x, phase: 'working', asked: text }))
+  await $.prompt.submit({ text, asUser: true }).catch(() => undefined)
 }
 
 async function stop($: EngineInterface, turnId: string | undefined) {
   if (turnId) await $.turn.abort({ turnId }).catch(() => undefined)
-  await update($, run, (x): Run => ({ ...x, phase: 'stopped' }))
+  // Nothing to continue when the film had not begun.
+  await update($, run, (x): Run => (x.asked && x.step <= 1 && !x.film ? IDLE : { ...x, phase: 'stopped', asked: undefined }))
 }
 
 async function togglePanel($: EngineInterface, surface: string) {
@@ -231,8 +239,20 @@ export const register: Register = (on, options) => {
     if (e.agentId === undefined) {
       turnId = e.turnId
       await update($, busy, () => true)
+      const { asked } = await read($, run)
+      if (asked && e.text.includes(asked)) await update($, run, (x): Run => ({ ...x, asked: undefined }))
     }
     return next(e)
+  })
+
+  // A request that never arrived goes with the person's next message, which may well say more about the film.
+  // While a turn runs it is only queued, and starts by itself.
+  on('prompt.submit', async ($, e, next) => {
+    const { asked } = await read($, run)
+    if (!asked || e.command || !['composer', 'bridge', 'sdk'].includes(e.origin.kind) || (await read($, busy))) return next(e)
+    const result = await next({ ...e, context: [...(e.context ?? []), L.pressed(asked)] })
+    if (result.drop === undefined) await update($, run, (x): Run => ({ ...x, asked: undefined }))
+    return result
   })
 
   on('tool.call', async ($, e, next) => {
@@ -262,7 +282,7 @@ export const register: Register = (on, options) => {
     await update($, busy, () => false)
     await seeFrame($, cwd)
     const r = await read($, run)
-    if (r.phase !== 'working' || r.step < 10) return result
+    if (r.phase !== 'working' || r.asked || r.step < 10) return result
     const film = await findFilm($, r, cwd)
     if (!film) return result
     const F = parse<{ file: string; h: number; fps: number; dur: number; shots: unknown[] }>(await $.fs.read(`${film}/film.json`).catch(() => ''))
@@ -302,7 +322,7 @@ export const register: Register = (on, options) => {
     return {
       n,
       head: `${code(n)} · ${n ? L.steps[n - 1] : L.ready}`.toUpperCase(),
-      line: r.phase === 'working' ? (isWaiting ? L.waiting : L.doing[n - 1]) : r.phase === 'stopped' ? L.stopped : r.phase === 'preview' ? L.preview : r.phase === 'done' ? L.done : L.start,
+      line: r.phase === 'working' ? (r.asked ? (isWaiting ? L.begins : L.queued) : isWaiting ? L.waiting : L.doing[n - 1]) : r.phase === 'stopped' ? L.stopped : r.phase === 'preview' ? L.preview : r.phase === 'done' ? L.done : L.start,
       small: small.filter(Boolean).join(' · ').toUpperCase(),
     }
   }
@@ -317,7 +337,7 @@ export const register: Register = (on, options) => {
     const ink = night ? { color: INK } : {}
     const faint = night ? { color: MUTED } : { dimColor: true }
     const w = say(r, !e.props.isWorking)
-    const can = actions($, L, r, turnId).filter((a) => a.key !== 'stop' || e.props.isWorking)
+    const can = actions($, L, r, turnId).filter((a) => a.key !== 'stop' || e.props.isWorking || r.asked)
     const button = (a: Action) => pill({ Box, Text, Button }, night, a)
     const steps = night && Svg ? (
       <Button key="panel" label={L.panel} plain onPress={async (press) => { await togglePanel($, press.surface) }}>
@@ -428,7 +448,7 @@ export const register: Register = (on, options) => {
         {Svg ? <Svg source={ruler(w.n)} alt={L.progress(w.n)} width={200} height={10} /> : <Text color={ORANGE}>{rulerText(w.n)}</Text>}
         <Text size="footnote" {...faint}>{r.phase === 'idle' ? L.about : r.phase === 'preview' ? L.change : w.line}</Text>
         <Box gap="sm" flexWrap="wrap">
-          {actions($, L, r, turnId).filter((a) => a.key !== 'stop' || isBusy).map((a) => pill({ Box, Text, Button }, night, a))}
+          {actions($, L, r, turnId).filter((a) => a.key !== 'stop' || isBusy || r.asked).map((a) => pill({ Box, Text, Button }, night, a))}
         </Box>
       </Box>
     )

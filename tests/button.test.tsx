@@ -123,6 +123,49 @@ test('the row speaks Traditional Chinese when asked to', { options: { language: 
   await ui.unmount()
 })
 
+test('Make in a new chat waits for the first message and goes with it', async ($, on) => {
+  const seen: { text: string; context?: readonly string[] }[] = []
+  on('clock.now', () => ({ value: 1000 }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+  // The app has the chat open but not started: what the button sends never becomes a turn.
+  on('prompt.submit', (_, e) => {
+    seen.push({ text: e.text, context: e.context })
+    return { text: e.text }
+  })
+  const line = async (isWorking: boolean, text: RegExp) => {
+    const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, isWorking }, surface: 'desktop' })
+    const found = await ui.find({ type: 'Text', text })
+    await ui.unmount()
+    return found
+  }
+  await $.session.start({ cwd: '/work/app', surface: 'desktop', isInteractive: true })
+  let ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, isWorking: false }, surface: 'desktop' })
+  await ui.press({ key: 'start' })
+  await ui.unmount()
+  expect(await line(false, /^Send a message below to begin$/)).toBeDefined()
+
+  // It can be taken back, which leaves nothing behind.
+  ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, isWorking: false }, surface: 'desktop' })
+  await ui.press({ key: 'stop' })
+  expect(await ui.find({ key: 'start' })).toBeDefined()
+  await $.prompt.submit({ text: 'hello', origin: { kind: 'sdk' } } as never)
+  expect(seen.at(-1)?.context ?? []).toHaveLength(0)
+
+  // Pressed again: the next message carries the request, once.
+  await ui.press({ key: 'start' })
+  await ui.unmount()
+  await $.prompt.submit({ text: 'hi', origin: { kind: 'sdk' } } as never)
+  expect(seen.at(-1)?.text).toBe('hi')
+  expect(seen.at(-1)?.context?.[0]).toContain('Make a film of this project')
+  await $.turn.start({ text: 'hi', turnId: 't1' })
+  expect(await line(true, /^Reading the project$/)).toBeDefined()
+  await $.turn.complete({ turnId: 't1', reason: 'answer', answer: '', durationMs: 1, isAborted: false })
+  await $.prompt.submit({ text: 'thanks', origin: { kind: 'sdk' } } as never)
+  expect(seen.at(-1)?.context ?? []).toHaveLength(0)
+})
+
 test('stop ends the running turn and offers to continue', async ($, on) => {
   const aborted: string[] = []
   const sent: string[] = []

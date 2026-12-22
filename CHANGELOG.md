@@ -9,7 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 - A Claude Code plugin, installed with one line. A button above the prompt makes a film of the project you are in, shows
   the step the film has reached, can stop it, and offers the preview and then the final when each is ready. It speaks
-  English or Traditional Chinese (`language` option).
+  English or Traditional Chinese (`language` option). Pressed in a new, empty chat, it begins with the first message.
 - A side panel, opened from the same row: the latest still of the film, all eleven steps and the buttons for the moment.
 - `tl frames` keeps a small copy of the still it drew last (`work/now.png`), which the row and the panel show. A finished
   film shows a still of itself.

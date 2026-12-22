@@ -41,8 +41,12 @@ tools need, then works through the steps. The row shows the step it has reached 
 the HTML preview: the row then has **Open preview**, and **Make the final** once you are happy. To change something, say
 so in the prompt box.
 
+In a new, empty chat in the desktop app, the film begins with your first message: press **Make**, then send anything, or
+say what you want from the film ("30 seconds, for teachers").
+
 **Steps** in the row (a panel icon in the desktop app) opens a side panel with the latest still of your film and all
-eleven steps. Press it again to close the panel.
+eleven steps. Press it again to close the panel. Once the film is finished, the row and the panel show a still of the
+film itself.
 
 You can also just ask, without the button:
 
