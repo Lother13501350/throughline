@@ -37,9 +37,10 @@ next to the prompt box, then **Plugins**, **Add marketplace** with `Lother135013
 
 **2. Press the button.** Open Claude Code in your project. Above the prompt box is a row with a **Make** button. Press
 it, and Claude reads the project (its README, interface, copy and logo files), checks the computer and installs what the
-tools need, then works through the steps. The row shows the step it has reached and has a **Stop** button. It stops at
-the HTML preview: the row then has **Open preview**, and **Make the final** once you are happy. To change something, say
-so in the prompt box.
+tools need, then works through the steps. The row shows the step it has reached and has a **Stop** button; in the
+desktop app and VS Code a red light blinks while Claude is at work. It stops at the HTML preview: the row then has **Open
+preview**, and **Make the final** once you are happy. In the desktop app the preview plays beside the chat, elsewhere in
+your browser. To change something, say so in the prompt box.
 
 In a new, empty chat in the desktop app, the film begins with your first message: press **Make**, then send anything, or
 say what you want from the film ("30 seconds, for teachers").

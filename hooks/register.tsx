@@ -6,7 +6,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Frame, Run } from '../types'
-import { EMPTY_FRAME, INK, LINE, MARK, MUTED, NIGHT, ORANGE, ORANGE_LIT, PANEL_ICON, clock, code, ruler, rulerText } from './look'
+import { INK, LINE, MUTED, NIGHT, ORANGE, ORANGE_LIT, PANEL_ICON, REC, clock, code, emptyFrame, mark, ruler, rulerText } from './look'
 
 const IDLE: Run = { phase: 'idle', step: 0, since: 0, conceptWrites: 0 }
 const run = atom({ plugin: 'throughline', key: 'run' } as const, IDLE)
@@ -186,12 +186,12 @@ async function togglePanel($: EngineInterface, surface: string) {
 }
 
 // What can be pressed now, the main action last.
-type Action = { key: string; label: string; main?: true; press: () => unknown }
+type Action = { key: string; label: string; main?: true; press: (surface: string) => unknown }
 function actions($: EngineInterface, L: Words, r: Run, turnId: string | undefined): Action[] {
   const reset = () => update($, run, (): Run => IDLE)
   if (r.phase === 'working') return [{ key: 'stop', label: L.stop, press: () => stop($, turnId) }]
   if (r.phase === 'stopped') return [{ key: 'close', label: L.close, press: reset }, { key: 'resume', label: L.resume, main: true, press: () => send($, L.askResume) }]
-  if (r.phase === 'preview') return [{ key: 'open-preview', label: L.openPreview, press: () => openFile($, r.preview, L.noFile) }, { key: 'final', label: L.makeFinal, main: true, press: () => send($, L.askFinal) }]
+  if (r.phase === 'preview') return [{ key: 'open-preview', label: L.openPreview, press: (surface) => openPreview($, surface, r.preview, L.noFile) }, { key: 'final', label: L.makeFinal, main: true, press: () => send($, L.askFinal) }]
   if (r.phase === 'done') return [{ key: 'another', label: L.another, press: reset }, { key: 'open-film', label: L.openFilm, main: true, press: () => openFile($, r.final, L.noFile) }]
   return [{ key: 'start', label: L.start, main: true, press: () => send($, L.ask) }]
 }
@@ -214,6 +214,17 @@ async function pixels($: EngineInterface, r: Run): Promise<string | undefined> {
 async function still($: EngineInterface, film: string, dur: number): Promise<string | undefined> {
   const { exitCode, stdout } = await $.process.run(['node', `${$.plugin.root}/tools/still.mjs`, film, String(dur)]).catch(() => ({ exitCode: 1, stdout: '' }))
   return exitCode === 0 && stdout ? stdout : undefined
+}
+
+// The preview plays in the desktop app's own browser, beside the chat; anywhere else, or if that fails, in the
+// computer's browser.
+async function openPreview($: EngineInterface, surface: string, file: string | undefined, missing: string) {
+  if (surface === 'desktop' && file && (await $.fs.exists(file).catch(() => false))) {
+    const url = `file://${file.startsWith('/') ? '' : '/'}${encodeURI(file).replace(/#/g, '%23').replace(/\?/g, '%3F')}`
+    const opened = await $.mcp.call('Claude Browser', 'preview_start', { url }).catch(() => undefined)
+    if (opened && !opened.isError) return
+  }
+  return openFile($, file, missing)
 }
 
 // Opens a file with the computer's own app for it.
@@ -300,8 +311,8 @@ export const register: Register = (on, options) => {
   // One button: on the desktop a pill in the night look, elsewhere the surface's own button.
   const pill = (ui: Pick<ReturnType<EngineInterface['ui']['resolve']>, 'Box' | 'Text' | 'Button'>, night: boolean, a: Action) => {
     const { Box, Text, Button } = ui
-    const press = async () => {
-      await a.press()
+    const press = async (e: { surface: string }) => {
+      await a.press(e.surface)
     }
     if (!night) return <Button key={a.key} label={a.label} variant={a.main ? 'primary' : 'secondary'} onPress={press} />
     const rest = a.main ? ORANGE : NIGHT
@@ -352,7 +363,7 @@ export const register: Register = (on, options) => {
     if (r.phase === 'idle') {
       return (
         <Box gap="sm" alignItems="center" {...ground}>
-          {Svg && <Svg source={MARK} alt="" width={14} height={14} />}
+          {Svg && <Svg source={mark(false)} alt="" width={18} height={18} />}
           <Text mono weight="medium" size="footnote" {...ink}>THROUGHLINE</Text>
           <Box flexGrow={1} />
           {night && Svg && e.props.bodyColumns >= 84 && <Svg source={ruler(0)} alt="" width={200} height={10} />}
@@ -364,11 +375,14 @@ export const register: Register = (on, options) => {
     }
 
     const png = night ? await pixels($, r) : undefined
+    // One red light while the film is being made: in the empty picture, or beside the step once there is a picture.
+    const isMaking = r.phase === 'working' && !r.asked && e.props.isWorking
     return (
       <Box gap="md" alignItems="center" {...ground}>
-        {night && Svg && (png ? <Image key="frame" source={{ png }} columns={14} rows={3} alt={L.frame} /> : <Svg source={EMPTY_FRAME} alt={L.noFrame} width={107} height={60} />)}
+        {night && Svg && (png ? <Image key="frame" source={{ png }} columns={14} rows={3} alt={L.frame} /> : <Svg source={emptyFrame(isMaking, NIGHT)} alt={L.noFrame} width={107} height={60} isInteractive={isMaking} />)}
         <Box flexDirection="column" flexGrow={1} flexShrink={1} gap={night ? 'xs' : 0}>
-          <Box gap="sm">
+          <Box gap="sm" alignItems="center">
+            {isMaking && (night && Svg ? png && <Svg source={REC} alt="" width={10} height={10} isInteractive /> : <Text color={ORANGE}>●</Text>)}
             <Text mono size="footnote" color={ORANGE} wrap="truncate-end">{w.head}</Text>
             {w.small !== '' && <Text mono size="footnote" wrap="truncate-end" {...faint}>{w.small}</Text>}
           </Box>
@@ -416,16 +430,18 @@ export const register: Register = (on, options) => {
       )
     }
     const png = await pixels($, r)
+    const isMaking = r.phase === 'working' && !r.asked && isBusy
+    const isMarkLive = isMaking && png !== undefined
     const columns = Math.max(16, Math.min(e.props.bodyColumns - (night ? 4 : 0), 48))
     // A terminal cell is about twice as tall as wide, an app's row a little more than that.
     const rows = Math.round(columns * (e.surface === 'terminal' ? 0.28 : 0.23))
     return (
       <Box flexDirection="column" gap={night ? 'md' : 1} {...(night ? { padding: 'md' as const } : {})} {...ground}>
         <Box gap="sm" alignItems="center">
-          {Svg && <Svg source={MARK} alt="" width={14} height={14} />}
+          {Svg && <Svg source={mark(isMarkLive, night ? NIGHT : undefined)} alt="" width={18} height={18} isInteractive={isMarkLive} />}
           <Text mono weight="medium" size="footnote" {...ink}>THROUGHLINE</Text>
         </Box>
-        {png ? <Image key="frame" source={{ png }} columns={columns} rows={rows} alt={L.frame} /> : Svg ? <Svg source={EMPTY_FRAME} alt={L.noFrame} /> : null}
+        {png ? <Image key="frame" source={{ png }} columns={columns} rows={rows} alt={L.frame} /> : Svg ? <Svg source={emptyFrame(isMaking, night ? NIGHT : undefined)} alt={L.noFrame} isInteractive={isMaking} /> : null}
         <Text mono size="footnote" {...faint}>{w.small || (png ? w.head : L.noFrame.toUpperCase())}</Text>
         <Box flexDirection="column" gap={night ? 'xs' : 0}>
           {L.steps.map((name, i) => {

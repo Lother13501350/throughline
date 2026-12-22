@@ -166,6 +166,42 @@ test('Make in a new chat waits for the first message and goes with it', async ($
   expect(seen.at(-1)?.context ?? []).toHaveLength(0)
 })
 
+test('the preview plays in the app itself, and in the browser when the app cannot', async ($, on) => {
+  const inApp: unknown[] = []
+  const opened: string[][] = []
+  let fails = false
+  on('clock.now', () => ({ value: 1000 }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('tool.call', () => ({ result: {} }))
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+  on('session.info', () => ({ value: { platform: 'macos', transcriptPath: '/t.jsonl' } as never }))
+  on('fs.exists', () => ({ value: true }))
+  on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs: Number.MAX_SAFE_INTEGER, isLink: false } }))
+  on('fs.read', () => ({ value: JSON.stringify({ file: 'App' }) }))
+  on('process.run', (_, e) => {
+    opened.push([...e.argv])
+    return { value: { exitCode: 0, stdout: '', stderr: '' } as never }
+  })
+  on('mcp.call', (_, e) => {
+    inApp.push(e)
+    return { value: { content: [], isError: fails } }
+  })
+  const folder = '/work/my app/film #1'
+  await $.session.start({ cwd: '/work/my app', surface: 'desktop', isInteractive: true })
+  await $.tool.call({ tool: 'Write', file_path: `${folder}/docs/02_storyboard.md`, content: '# Storyboard' })
+  await $.tool.call({ tool: 'Bash', command: 'node /s/tools/tl.mjs pack' })
+  await $.turn.complete({ turnId: 't1', reason: 'answer', answer: '', durationMs: 1, isAborted: false })
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'open-preview' })
+  expect(JSON.stringify(inApp)).toContain('file:///work/my%20app/film%20%231/delivery/App_preview.html')
+  expect(opened).toHaveLength(0)
+  fails = true
+  await ui.press({ key: 'open-preview' })
+  expect(opened.at(-1)?.at(-1)).toBe(`${folder}/delivery/App_preview.html`)
+  await ui.unmount()
+})
+
 test('stop ends the running turn and offers to continue', async ($, on) => {
   const aborted: string[] = []
   const sent: string[] = []
@@ -240,10 +276,14 @@ for (const surface of [...SURFACES, 'vscode', 'mobile'] as const) {
   test(`the panel shows the steps and the latest frame, on the ${surface}`, async ($, on) => {
     const open = new Set<string>()
     let broken = false
+    let asked = ''
     on('clock.now', () => ({ value: 1000 }))
     on('session.start', (_, e) => ({ cwd: e.cwd }))
     on('tool.call', () => ({ result: {} }))
-    on('prompt.submit', (_, e) => ({ text: e.text }))
+    on('prompt.submit', (_, e) => {
+      asked = e.text
+      return { text: e.text }
+    })
     on('turn.start', (_, e) => ({ turnId: e.turnId }))
     on('turn.complete', (_, e) => ({ text: e.answer }))
     on('ui.panes', () => ({ value: [...open].map((id) => ({ id, title: 'Throughline', isShown: true, isFocused: false, isPlaced: true })) }))
@@ -273,7 +313,17 @@ for (const surface of [...SURFACES, 'vscode', 'mobile'] as const) {
     expect(await pane.find({ type: 'Image' })).toBeUndefined()
     await pane.press({ key: 'start' })
     await pane.unmount()
-    await $.turn.start({ turnId: 't1', text: '' } as never)
+    await $.turn.start({ turnId: 't1', text: asked })
+
+    // The red light: in the empty picture, then beside the name once there is a picture, and out when Claude waits.
+    const lights = async () => {
+      const p = await $.ui.mount({ ...PANEL, surface })
+      const n = JSON.stringify(await p.drawn()).split('"isInteractive":true').length - 1
+      await p.unmount()
+      return n
+    }
+    const light = surface === 'terminal' ? 0 : 1
+    expect(await lights()).toBe(light)
 
     // A still drawn with tl frames shows up with its shot.
     await $.tool.call({ tool: 'Bash', command: `cd ${FILM} && node /s/tools/tl.mjs clips intro` })
@@ -283,6 +333,7 @@ for (const surface of [...SURFACES, 'vscode', 'mobile'] as const) {
     expect(await pane.find({ type: 'Text', text: /^SHOT 4 \/ 9$/ })).toBeDefined()
     expect(await pane.find({ key: 'stop' })).toBeDefined()
     await pane.unmount()
+    expect(await lights()).toBe(light)
 
     // Half-written facts about a still break nothing.
     broken = true
@@ -297,6 +348,7 @@ for (const surface of [...SURFACES, 'vscode', 'mobile'] as const) {
     expect(await pane.find({ key: 'stop' })).toBeUndefined()
     expect(await pane.find({ type: 'Text', text: /^Waiting for your answer/ })).toBeDefined()
     await pane.unmount()
+    expect(await lights()).toBe(0)
 
     // A pane that went away without a word (a restarted session) opens again at the first press.
     open.clear()
