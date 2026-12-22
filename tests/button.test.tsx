@@ -8,6 +8,13 @@ const BAND = {
   props: { hasSurvey: false, isCollapsed: false, isWorking: true, maxRows: 10, bodyColumns: 80, scroll: { offset: 0, bodyRows: 10 }, view: {} },
 } as const
 
+const PANEL = {
+  plugin: 'throughline',
+  component: 'Pane',
+  requestId: 'film',
+  props: { title: 'Throughline', isFocused: false, bodyColumns: 34, placement: 'dock', scroll: { offset: 0, bodyRows: 30 }, view: {} },
+} as const
+
 const FILM = '/work/app/film'
 const SURFACES = ['terminal', 'desktop'] as const
 
@@ -45,7 +52,7 @@ for (const surface of SURFACES) {
     await $.session.start({ cwd: '/work/app', surface, isInteractive: true })
 
     let ui = await $.ui.mount({ ...BAND, surface })
-    expect((await ui.find({ key: 'start' }))?.text).toBe('Make a film of this project')
+    expect((await ui.find({ key: 'start' }))?.text).toMatch(/^Make a film of this project( →)?$/)
     await ui.press({ key: 'start' })
     expect(sent).toHaveLength(1)
     expect(sent[0]).toContain('throughline skill')
@@ -56,7 +63,7 @@ for (const surface of SURFACES) {
     await $.tool.call({ tool: 'Write', file_path: `${FILM}/docs/02_storyboard.md`, content: '# Storyboard' })
     await $.tool.call({ tool: 'Bash', command: `cd ${FILM} && node /s/tools/tl.mjs clips intro` })
     ui = await $.ui.mount({ ...BAND, surface })
-    expect(await ui.find({ type: 'Text', text: /^Step 6 of 11: Footage/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^S06 · FOOTAGE$/ })).toBeDefined()
     expect(await ui.find({ key: 'stop' })).toBeDefined()
     await ui.unmount()
 
@@ -91,7 +98,7 @@ test('the row speaks Traditional Chinese when asked to', { options: { language: 
     return { text: e.text }
   })
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  expect((await ui.find({ key: 'start' }))?.text).toBe('為這個專案做一部影片')
+  expect((await ui.find({ key: 'start' }))?.text).toMatch(/^為這個專案做一部影片( →)?$/)
   await ui.press({ key: 'start' })
   expect(sent[0]).toContain('做到 HTML 預覽就停下來等我')
   await ui.unmount()
@@ -156,7 +163,7 @@ test('a project of its own is not a film, and a run keeps its place', async ($, 
   // The final is asked for but not written yet: the row keeps working instead of offering the preview again.
   await $.tool.call({ tool: 'Bash', command: `cd ${FILM} && node /s/tools/tl.mjs final` })
   await end('t3')
-  expect(await shows({ type: 'Text', text: /^Step 11 of 11/ })).toBe(true)
+  expect(await shows({ type: 'Text', text: /^S11 · FINAL$/ })).toBe(true)
   made.final = true
   await end('t4')
   expect(await shows({ key: 'open-film' })).toBe(true)
@@ -166,6 +173,64 @@ test('a project of its own is not a film, and a run keeps its place', async ($, 
   await end('t5')
   expect(await shows({ key: 'open-film' })).toBe(true)
 })
+
+for (const surface of [...SURFACES, 'vscode', 'mobile'] as const) {
+  test(`the panel shows the steps and the latest frame, on the ${surface}`, async ($, on) => {
+    const open = new Set<string>()
+    let broken = false
+    on('clock.now', () => ({ value: 1000 }))
+    on('session.start', (_, e) => ({ cwd: e.cwd }))
+    on('tool.call', () => ({ result: {} }))
+    on('prompt.submit', (_, e) => ({ text: e.text }))
+    on('ui.open', (_, e) => {
+      open.add(e.id)
+      return { value: { isPlaced: true } }
+    })
+    on('ui.close', (_, e) => {
+      open.delete(e.id)
+      return { value: undefined }
+    })
+    on('fs.exists', () => ({ value: true }))
+    on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs: 2000, isLink: false } }))
+    on('fs.read', (_, e) => {
+      if (String(e.path).endsWith('now.png')) return { value: { base64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' } as never }
+      return { value: broken ? '{"t": 31.2, "sh' : JSON.stringify({ t: 31.2, shot: 4, shots: 9 }) }
+    })
+    await $.session.start({ cwd: '/work/app', surface, isInteractive: true })
+
+    // Before a film: all eleven steps, and what one press does.
+    let band = await $.ui.mount({ ...BAND, surface })
+    await band.press({ key: 'panel' })
+    expect([...open]).toEqual(['film'])
+    let pane = await $.ui.mount({ ...PANEL, surface })
+    expect(await pane.find({ type: 'Text', text: /^S11$/ })).toBeDefined()
+    expect(await pane.find({ type: 'Text', text: /stops at a preview for you/ })).toBeDefined()
+    expect(await pane.find({ type: 'Image' })).toBeUndefined()
+    await pane.press({ key: 'start' })
+    await pane.unmount()
+
+    // A still drawn with tl frames shows up with its shot.
+    await $.tool.call({ tool: 'Bash', command: `cd ${FILM} && node /s/tools/tl.mjs clips intro` })
+    await $.tool.call({ tool: 'Bash', command: `cd ${FILM} && node /s/tools/tl.mjs frames work/a.jpg 31.2` })
+    pane = await $.ui.mount({ ...PANEL, surface })
+    expect(await pane.find({ type: 'Image' })).toBeDefined()
+    expect(await pane.find({ type: 'Text', text: /^SHOT 4 \/ 9$/ })).toBeDefined()
+    expect(await pane.find({ key: 'stop' })).toBeDefined()
+    await pane.unmount()
+
+    // Half-written facts about a still break nothing.
+    broken = true
+    await $.tool.call({ tool: 'Bash', command: `cd ${FILM} && node /s/tools/tl.mjs scan` })
+    pane = await $.ui.mount({ ...PANEL, surface, props: { ...PANEL.props, placement: 'widget' } })
+    expect(await pane.find({ type: 'Text', text: /^S06 · FOOTAGE$/ })).toBeDefined()
+    await pane.unmount()
+
+    // The same button closes it.
+    await band.press({ key: 'panel' })
+    expect([...open]).toEqual([])
+    await band.unmount()
+  })
+}
 
 test('a survey keeps the band', async ($, on) => {
   on('ui.render', ($, e) => {

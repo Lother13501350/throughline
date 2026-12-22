@@ -1,30 +1,43 @@
 // The button above the prompt: one press asks Claude to make a film of the project the
 // session is in, and the row then follows the skill's eleven steps from what Claude does
 // (the tl commands it runs, the film documents it writes), up to the preview and the film.
+// A side panel shows the same film larger: its latest frame and all eleven steps.
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Run } from '../types'
+import type { Frame, Run } from '../types'
+import { EMPTY_FRAME, INK, LINE, MARK, MUTED, NIGHT, ORANGE, ORANGE_LIT, PANEL_ICON, clock, code, ruler, rulerText } from './look'
 
 const IDLE: Run = { phase: 'idle', step: 0, since: 0, conceptWrites: 0 }
 const run = atom({ plugin: 'throughline', key: 'run' } as const, IDLE)
+const panel = atom({ plugin: 'throughline', key: 'panel' } as const, false)
+const PANEL = 'film'
 
 const WORDS = {
   en: {
     start: 'Make a film of this project',
     steps: ['Research', 'Idea', 'Design', 'Storyboard', 'Music', 'Footage', 'Animation', 'Effects', 'Review', 'Preview', 'Final'],
-    step: (n: number, name: string) => `Step ${n} of 11: ${name}`,
-    waiting: 'Claude is waiting for your answer below.',
+    doing: ['Reading the project', 'Finding the idea', 'Designing the look', 'Drawing the storyboard', 'Listening to the music', 'Preparing the footage', 'Animating the shots', 'Building the sound', 'Checking the film', 'Packing the preview', 'Making the final'],
+    ready: 'Ready',
+    shot: 'Shot',
+    shots: (n: number) => (n === 1 ? '1 shot' : `${n} shots`),
+    progress: (n: number) => `Step ${n} of 11`,
+    waiting: 'Waiting for your answer below',
     stop: 'Stop',
-    stopped: (n: number) => `Stopped at step ${n} of 11.`,
+    stopped: 'Stopped',
     resume: 'Continue',
     close: 'Close',
-    preview: 'The preview is ready. To change something, say so below.',
+    preview: 'Your preview is ready',
+    change: 'To change something, say so below.',
     openPreview: 'Open preview',
     makeFinal: 'Make the final',
-    done: 'The film is finished.',
+    done: 'Your film is ready',
     openFilm: 'Open film',
     another: 'Make another',
+    panel: 'Steps',
+    noFrame: 'No frame yet',
+    frame: 'The latest frame of the film',
+    about: 'One press: Claude reads the project, finds the idea, makes every shot, and stops at a preview for you.',
     noFile: 'The file is not there any more.',
     ask:
       "Make a film of this project with the throughline skill. First read the project itself (its README, interface, copy and logo files) to learn what it is and how people use it. Check the computer with the skill's doctor and run its setup if something is missing, then follow the skill's process. Stop at the HTML preview and wait for me.",
@@ -34,24 +47,34 @@ const WORDS = {
   'zh-Hant': {
     start: '為這個專案做一部影片',
     steps: ['研究', '構想', '設計', '分鏡', '音樂', '素材', '動畫', '音效', '審查', '預覽', '正式版'],
-    step: (n: number, name: string) => `第 ${n} 步／${name}，共 11 步`,
-    waiting: 'Claude 在等你回答，請在下方輸入。',
+    doing: ['正在讀這個專案', '正在想構想', '正在設計畫面', '正在畫分鏡', '正在聽音樂', '正在處理素材', '正在做動畫', '正在做聲音', '正在檢查影片', '正在打包預覽', '正在做正式版'],
+    ready: '待命',
+    shot: '鏡頭',
+    shots: (n: number) => `${n} 個鏡頭`,
+    progress: (n: number) => `第 ${n} 步，共 11 步`,
+    waiting: '在等你回答，請在下方輸入',
     stop: '停下來',
-    stopped: (n: number) => `停在第 ${n} 步。`,
+    stopped: '已停下',
     resume: '繼續',
     close: '關閉',
-    preview: '預覽做好了。要修改的話，直接在下方說。',
+    preview: '預覽做好了',
+    change: '要修改的話，直接在下方說。',
     openPreview: '打開預覽',
     makeFinal: '做正式版',
-    done: '影片完成了。',
+    done: '影片完成了',
     openFilm: '打開影片',
     another: '再做一部',
+    panel: '步驟',
+    noFrame: '還沒有畫面',
+    frame: '影片最新的一格畫面',
+    about: '按一下，Claude 會讀這個專案、想出構想、做好每個鏡頭，做到預覽就停下來等你。',
     noFile: '找不到這個檔案了。',
     ask: '用 throughline skill 為這個專案做一部影片。先讀這個專案本身（README、介面、文案、logo 檔），弄清楚它是什麼、大家怎麼用它。先用 skill 的 doctor 檢查電腦，缺什麼就跑 setup 裝好，再照 skill 的流程做。做到 HTML 預覽就停下來等我。',
     askResume: '從剛才停下的地方繼續做這部影片。',
     askFinal: '預覽我看過了，可以。開始做正式版。',
   },
 } as const
+type Words = (typeof WORDS)[keyof typeof WORDS]
 
 // The step each tl command belongs to; frames and scan are used in every step and move nothing.
 const COMMANDS: Record<string, number> = {
@@ -109,6 +132,61 @@ async function findFilm($: EngineInterface, r: Run, cwd: string): Promise<string
   return best?.dir
 }
 
+// The still `tl frames` drew last, kept in the film's work folder: only one made during this run counts.
+async function seeFrame($: EngineInterface, cwd: string) {
+  const r = await read($, run)
+  if (r.phase === 'idle' || r.phase === 'done') return
+  const film = await findFilm($, r, cwd)
+  if (!film) return
+  const file = `${film}/work/now.png`
+  const at = (await $.fs.stat(file).catch(() => undefined))?.mtimeMs ?? 0
+  if (at < r.since || at === r.frame?.at) return
+  const { t = 0, shot = 0, shots = 0 } = parse<Partial<Frame>>(await $.fs.read(`${film}/work/now.json`).catch(() => ''))
+  await update($, run, (x): Run => ({ ...x, frame: { file, at, t, shot, shots } }))
+}
+
+function parse<T extends object>(text: string): Partial<T> {
+  try {
+    return JSON.parse(text) as Partial<T>
+  } catch {
+    return {}
+  }
+}
+
+// Sends a request as the person's own and follows it; from a finished or empty row it begins a new run.
+async function send($: EngineInterface, text: string) {
+  const now = await $.clock.now()
+  await update($, run, (x): Run => (x.phase === 'idle' || x.phase === 'done' ? { ...IDLE, phase: 'working', step: 1, since: now } : { ...x, phase: 'working' }))
+  await $.prompt.submit({ text, asUser: true })
+}
+
+async function stop($: EngineInterface, turnId: string | undefined) {
+  if (turnId) await $.turn.abort({ turnId }).catch(() => undefined)
+  await update($, run, (x): Run => ({ ...x, phase: 'stopped' }))
+}
+
+async function togglePanel($: EngineInterface, surface: string) {
+  if (await read($, panel)) return $.ui.close({ id: PANEL })
+  await update($, panel, () => true)
+  await $.ui.open({ id: PANEL, title: 'Throughline', columns: 34, ...(surface === 'desktop' ? { backgroundColor: NIGHT } : {}) })
+}
+
+// What can be pressed now, the main action last.
+type Action = { key: string; label: string; main?: true; press: () => unknown }
+function actions($: EngineInterface, L: Words, r: Run, turnId: string | undefined): Action[] {
+  const reset = () => update($, run, (): Run => IDLE)
+  if (r.phase === 'working') return [{ key: 'stop', label: L.stop, press: () => stop($, turnId) }]
+  if (r.phase === 'stopped') return [{ key: 'close', label: L.close, press: reset }, { key: 'resume', label: L.resume, main: true, press: () => send($, L.askResume) }]
+  if (r.phase === 'preview') return [{ key: 'open-preview', label: L.openPreview, press: () => openFile($, r.preview, L.noFile) }, { key: 'final', label: L.makeFinal, main: true, press: () => send($, L.askFinal) }]
+  if (r.phase === 'done') return [{ key: 'another', label: L.another, press: reset }, { key: 'open-film', label: L.openFilm, main: true, press: () => openFile($, r.final, L.noFile) }]
+  return [{ key: 'start', label: L.start, main: true, press: () => send($, L.ask) }]
+}
+
+// The frame as bytes a surface can draw; none when the work folder was cleaned.
+async function pixels($: EngineInterface, frame: Frame | undefined): Promise<string | undefined> {
+  return frame ? (await $.fs.read(frame.file, { as: 'bytes' }).catch(() => undefined))?.base64 : undefined
+}
+
 // Opens a file with the computer's own app for it.
 async function openFile($: EngineInterface, file: string | undefined, missing: string) {
   if (!file || !(await $.fs.exists(file).catch(() => false))) return $.ui.toast(missing)
@@ -132,11 +210,21 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
+  on('ui.close', { id: PANEL }, async ($, e, next) => {
+    const result = await next(e)
+    await update($, panel, () => false)
+    return result
+  })
+
   on('tool.call', async ($, e, next) => {
-    if (e.tool === 'Bash' && typeof e.command === 'string') {
+    if (e.tool === 'Bash' && typeof e.command === 'string' && e.command.includes('tl.mjs')) {
       const step = stepOfCommand(e.command)
       if (step) await advance($, step, undefined, false, startsFilm(e.command))
-    } else if ((e.tool === 'Write' || e.tool === 'Edit') && typeof e.file_path === 'string') {
+      const result = await next(e)
+      await seeFrame($, cwd)
+      return result
+    }
+    if ((e.tool === 'Write' || e.tool === 'Edit') && typeof e.file_path === 'string') {
       const file = e.file_path.replace(/\\/g, '/')
       const film = FOLDER.test(file) ? file.replace(FOLDER, '') : undefined
       // Only a folder with a film.json is a film: a project's own src/ or docs/ is not.
@@ -152,81 +240,180 @@ export const register: Register = (on, options) => {
   on('turn.complete', async ($, e, next) => {
     const result = await next(e)
     if (e.agentId !== undefined) return result
+    await seeFrame($, cwd)
     const r = await read($, run)
     if (r.phase !== 'working' || r.step < 10) return result
     const film = await findFilm($, r, cwd)
     if (!film) return result
-    const F = JSON.parse(await $.fs.read(`${film}/film.json`).catch(() => '{}')) as { file?: string; h?: number; fps?: number }
+    const F = parse<{ file: string; h: number; fps: number; dur: number; shots: unknown[] }>(await $.fs.read(`${film}/film.json`).catch(() => ''))
     if (!F.file) return result
     const fresh = async (p: string) => ((await $.fs.stat(p).catch(() => undefined))?.mtimeMs ?? 0) >= r.since
     const preview = `${film}/delivery/${F.file}_preview.html`, final = `${film}/delivery/${F.file}_${F.h || 1080}p${F.fps || 60}.mp4`
+    const made = { film, preview, dur: F.dur ?? 0, shots: F.shots?.length ?? 0 }
     // Once the final is asked for, only the final ends the run.
     if (r.step >= 11) {
-      if (await fresh(final)) await update($, run, (x): Run => ({ ...x, phase: 'done', film, preview, final }))
-    } else if (await fresh(preview)) await update($, run, (x): Run => ({ ...x, phase: 'preview', film, preview }))
+      if (await fresh(final)) await update($, run, (x): Run => ({ ...x, ...made, phase: 'done', final, format: `${F.h || 1080}p${F.fps || 60}` }))
+    } else if (await fresh(preview)) await update($, run, (x): Run => ({ ...x, ...made, phase: 'preview' }))
     return result
   })
+
+  // One button: on the desktop a pill in the night look, elsewhere the surface's own button.
+  const pill = (ui: Pick<ReturnType<EngineInterface['ui']['resolve']>, 'Box' | 'Text' | 'Button'>, night: boolean, a: Action) => {
+    const { Box, Text, Button } = ui
+    const press = async () => {
+      await a.press()
+    }
+    if (!night) return <Button key={a.key} label={a.label} variant={a.main ? 'primary' : 'secondary'} onPress={press} />
+    const rest = a.main ? ORANGE : NIGHT
+    return (
+      <Button key={a.key} label={a.label} plain onPress={press}>
+        <Box key={`${a.key}-face`} paddingX="sm" gap="xs" borderStyle="round" borderColor={a.main ? ORANGE : LINE} backgroundColor={rest} hover={a.main ? { backgroundColor: ORANGE_LIT, borderColor: ORANGE_LIT } : { borderColor: MUTED }}>
+          <Text color={a.main ? '#FFFFFF' : INK} weight="semibold" wrap="truncate-end">{a.main ? `${a.label} →` : a.label}</Text>
+        </Box>
+      </Button>
+    )
+  }
+
+  // The words of a run: its step's code, what is happening, and the small print.
+  const say = (r: Run, isWaiting: boolean) => {
+    const n = r.phase === 'idle' ? 0 : r.phase === 'done' ? 11 : r.phase === 'preview' ? 10 : Math.max(1, r.step)
+    const length = [r.shots ? L.shots(r.shots) : '', r.dur ? clock(r.dur) : '']
+    const small = r.phase === 'preview' ? length : r.phase === 'done' ? [r.format ?? '', r.dur ? clock(r.dur) : '', 'MP4'] : r.frame?.shot ? [`${L.shot} ${r.frame.shot} / ${r.frame.shots}`] : []
+    return {
+      n,
+      head: `${code(n)} · ${n ? L.steps[n - 1] : L.ready}`.toUpperCase(),
+      line: r.phase === 'working' ? (isWaiting ? L.waiting : L.doing[n - 1]) : r.phase === 'stopped' ? L.stopped : r.phase === 'preview' ? L.preview : r.phase === 'done' ? L.done : L.start,
+      small: small.filter(Boolean).join(' · ').toUpperCase(),
+    }
+  }
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey) return next(e)
     const r = await read($, run)
-    const { Box, Text, Button, Progress } = $.ui.resolve(e)
-    const ask = async (text: string) => {
-      const now = await $.clock.now()
-      await update($, run, (x): Run => (x.phase === 'working' || x.phase === 'stopped' || x.phase === 'preview' ? { ...x, phase: 'working' } : { ...IDLE, phase: 'working', step: 1, since: now }))
-      await $.prompt.submit({ text, asUser: true })
-    }
-    const reset = () => update($, run, (): Run => IDLE)
+    const { Box, Text, Button, Image } = $.ui.resolve(e)
+    const Svg = e.surface === 'terminal' ? undefined : $.ui.resolve(e).Svg
+    // The desktop app draws the night look; the others keep their own ground and text colours.
+    const night = e.surface === 'desktop'
+    const ink = night ? { color: INK } : {}
+    const faint = night ? { color: MUTED } : { dimColor: true }
+    const w = say(r, !e.props.isWorking)
+    const can = actions($, L, r, turnId).filter((a) => a.key !== 'stop' || e.props.isWorking)
+    const button = (a: Action) => pill({ Box, Text, Button }, night, a)
+    const steps = night && Svg ? (
+      <Button key="panel" label={L.panel} plain onPress={async (press) => { await togglePanel($, press.surface) }}>
+        <Svg source={PANEL_ICON} alt={L.panel} width={24} height={24} />
+      </Button>
+    ) : (
+      <Button key="panel" label={L.panel} onPress={async (press) => { await togglePanel($, press.surface) }} />
+    )
+    const ground = night ? <Box position="absolute" top={-2} bottom={-2} left={-4} right={-4} backgroundColor={NIGHT} /> : null
 
-    if (r.phase === 'working') {
-      const n = Math.max(1, r.step)
+    if (r.phase === 'idle') {
       return (
-        <Box gap="sm" flexDirection="column">
-          <Progress label={L.step(n, L.steps[n - 1] ?? '')} value={n} max={11} valueText={`${n} / 11`} />
-          <Box gap="sm">
-            {e.props.isWorking ? (
-              <Button key="stop" label={L.stop} onPress={async () => {
-                if (turnId) await $.turn.abort({ turnId }).catch(() => undefined)
-                await update($, run, (x): Run => ({ ...x, phase: 'stopped' }))
-              }} />
-            ) : (
-              <Text dimColor>{L.waiting}</Text>
-            )}
+        <Box position="relative" flexDirection="column">
+          {ground}
+          <Box position="relative" gap="sm" alignItems="center">
+            {Svg && <Svg source={MARK} alt="" width={14} height={14} />}
+            <Text mono weight="medium" size="footnote" {...ink}>THROUGHLINE</Text>
+            <Box flexGrow={1} />
+            {night && Svg && e.props.bodyColumns >= 84 && <Svg source={ruler(0)} alt="" width={200} height={10} />}
+            {e.props.bodyColumns >= 56 && <Text mono size="footnote" {...faint}>● 00:00:00:00</Text>}
+            {steps}
+            {can.map(button)}
           </Box>
         </Box>
       )
     }
-    if (r.phase === 'stopped') {
-      return (
-        <Box gap="sm">
-          <Text>{L.stopped(Math.max(1, r.step))}</Text>
-          <Button key="resume" label={L.resume} variant="primary" onPress={() => ask(L.askResume)} />
-          <Button key="close" label={L.close} onPress={reset} />
-        </Box>
-      )
-    }
-    if (r.phase === 'preview') {
-      return (
-        <Box gap="sm">
-          <Text>{L.preview}</Text>
-          <Button key="open-preview" label={L.openPreview} onPress={() => openFile($, r.preview, L.noFile)} />
-          <Button key="final" label={L.makeFinal} variant="primary" onPress={() => ask(L.askFinal)} />
-        </Box>
-      )
-    }
-    if (r.phase === 'done') {
-      return (
-        <Box gap="sm">
-          <Text>{L.done}</Text>
-          <Button key="another" label={L.another} onPress={reset} />
-          <Button key="open-film" label={L.openFilm} variant="primary" onPress={() => openFile($, r.final, L.noFile)} />
-        </Box>
-      )
-    }
+
+    const png = night ? await pixels($, r.frame) : undefined
     return (
-      <Box gap="sm">
-        <Text bold>Throughline</Text>
-        <Button key="start" label={L.start} variant="primary" onPress={() => ask(L.ask)} />
+      <Box position="relative">
+        {ground}
+        <Box position="relative" gap="md" alignItems="center" flexGrow={1}>
+          {night && Svg && (png && r.frame ? <Image key="frame" source={{ png }} columns={14} rows={3} alt={L.frame} /> : <Svg source={EMPTY_FRAME} alt={L.noFrame} width={107} height={60} />)}
+          <Box flexDirection="column" flexGrow={1} flexShrink={1} gap={night ? 'xs' : 0}>
+            <Box gap="sm">
+              <Text mono size="footnote" color={ORANGE} wrap="truncate-end">{w.head}</Text>
+              {w.small !== '' && <Text mono size="footnote" wrap="truncate-end" {...faint}>{w.small}</Text>}
+            </Box>
+            <Text weight="semibold" wrap="truncate-end" {...ink}>{w.line}</Text>
+            {r.phase === 'preview' ? <Text size="footnote" wrap="truncate-end" {...faint}>{L.change}</Text>
+              : r.phase === 'done' ? null
+              : Svg ? <Svg source={ruler(w.n)} alt={L.progress(w.n)} width={200} height={10} />
+              : <Text color={ORANGE}>{rulerText(w.n)}</Text>}
+          </Box>
+          {night && can.length > 1 ? (
+            <Box flexDirection="column" alignItems="flex-end" gap="xs">
+              {can.filter((a) => a.main).map(button)}
+              <Box gap="sm" alignItems="center">
+                {steps}
+                {can.filter((a) => !a.main).map(button)}
+              </Box>
+            </Box>
+          ) : (
+            <Box gap="sm" alignItems="center">
+              {steps}
+              {can.map(button)}
+            </Box>
+          )}
+        </Box>
+      </Box>
+    )
+  })
+
+  on('ui.render', { component: 'Pane', requestId: PANEL }, async ($, e) => {
+    const r = await read($, run)
+    const { Box, Text, Button, Image } = $.ui.resolve(e)
+    const Svg = e.surface === 'terminal' ? undefined : $.ui.resolve(e).Svg
+    const night = e.surface === 'desktop'
+    const ink = night ? { color: INK } : {}
+    const faint = night ? { color: MUTED } : { dimColor: true }
+    const w = say(r, false)
+    const ground = night ? { backgroundColor: NIGHT } : {}
+    // Minimized, the panel is a glance: where the film is, nothing to press.
+    if (e.props.placement === 'widget') {
+      return (
+        <Box flexDirection="column" padding="sm" {...ground}>
+          <Text mono size="footnote" color={ORANGE}>{w.head}</Text>
+          <Text weight="semibold" {...ink}>{r.phase === 'idle' ? 'Throughline' : w.line}</Text>
+        </Box>
+      )
+    }
+    const png = await pixels($, r.frame)
+    const columns = Math.max(16, Math.min(e.props.bodyColumns - (night ? 4 : 0), 48))
+    // A terminal cell is about twice as tall as wide, an app's row a little more than that.
+    const rows = Math.round(columns * (e.surface === 'terminal' ? 0.28 : 0.23))
+    return (
+      <Box flexDirection="column" gap={night ? 'md' : 1} {...(night ? { padding: 'md' as const } : {})} {...ground}>
+        <Box gap="sm" alignItems="center">
+          {Svg && <Svg source={MARK} alt="" width={14} height={14} />}
+          <Text mono weight="medium" size="footnote" {...ink}>THROUGHLINE</Text>
+        </Box>
+        {png && r.frame ? <Image key="frame" source={{ png }} columns={columns} rows={rows} alt={`${L.frame}, ${clock(r.frame.t)}`} /> : Svg ? <Svg source={EMPTY_FRAME} alt={L.noFrame} /> : null}
+        <Text mono size="footnote" {...faint}>{w.small || (png ? w.head : L.noFrame.toUpperCase())}</Text>
+        <Box flexDirection="column" gap={night ? 'xs' : 0}>
+          {L.steps.map((name, i) => {
+            const at = i + 1
+            const isNow = at === w.n && r.phase !== 'done'
+            const isPast = at < w.n || r.phase === 'done'
+            return (
+              <Box gap="sm" alignItems="center">
+                <Box paddingX={night ? 'xs' : 0} {...(isNow ? { backgroundColor: ORANGE } : {})}>
+                  <Text mono size="caption" {...(isNow ? { color: '#000000' } : faint)}>{code(at)}</Text>
+                </Box>
+                <Text {...(isNow ? { ...ink, weight: 'semibold' as const } : faint)}>{name}</Text>
+                <Box flexGrow={1} />
+                {isPast && <Text {...faint}>✓</Text>}
+                {isNow && r.phase === 'working' && r.frame?.shot ? <Text mono size="caption" color={ORANGE}>{`${r.frame.shot}/${r.frame.shots}`}</Text> : null}
+              </Box>
+            )
+          })}
+        </Box>
+        {Svg ? <Svg source={ruler(w.n)} alt={L.progress(w.n)} width={200} height={10} /> : <Text color={ORANGE}>{rulerText(w.n)}</Text>}
+        <Text size="footnote" {...faint}>{r.phase === 'idle' ? L.about : r.phase === 'preview' ? L.change : w.line}</Text>
+        <Box gap="sm" flexWrap="wrap">
+          {actions($, L, r, turnId).map((a) => pill({ Box, Text, Button }, night, a))}
+        </Box>
       </Box>
     )
   })

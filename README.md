@@ -41,6 +41,9 @@ and installs what the tools need, then works through the steps. The row shows th
 **Stop** button. It stops at the HTML preview: the row then has **Open preview**, and **Make the final** once you are
 happy. To change something, say so in the prompt box.
 
+**Steps** in the row (a panel icon in the desktop app) opens a side panel with the latest still of your film and all
+eleven steps. Press it again to close the panel.
+
 You can also just ask, without the button:
 
 ```

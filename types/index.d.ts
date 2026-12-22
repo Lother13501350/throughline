@@ -1,5 +1,7 @@
 // What the button keeps for the session: where the film is in the process.
 export type Phase = 'idle' | 'working' | 'stopped' | 'preview' | 'done'
+// The still `tl frames` drew last: its file, when it was written, its second, and the shot it is in.
+export type Frame = { file: string; at: number; t: number; shot: number; shots: number }
 export type Run = {
   phase: Phase
   // 1 to 11, the step of the skill's process the work has reached
@@ -13,10 +15,15 @@ export type Run = {
   // the files to open
   preview?: string
   final?: string
+  // what the finished preview or film is, for the small print
+  dur?: number
+  shots?: number
+  format?: string
+  frame?: Frame
 }
 
 declare module 'claude-code' {
   interface PluginState {
-    throughline: { run: Run }
+    throughline: { run: Run; panel: boolean }
   }
 }
