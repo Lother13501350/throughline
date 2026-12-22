@@ -11,7 +11,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
   the step the film has reached, can stop it, and offers the preview and then the final when each is ready. It speaks
   English or Traditional Chinese (`language` option).
 - A side panel, opened from the same row: the latest still of the film, all eleven steps and the buttons for the moment.
-- `tl frames` keeps a small copy of the still it drew last (`work/now.png`), which the row and the panel show.
+- `tl frames` keeps a small copy of the still it drew last (`work/now.png`), which the row and the panel show. A finished
+  film shows a still of itself.
 
 ## [0.2.0] - 2026-12-21
 

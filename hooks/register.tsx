@@ -182,9 +182,24 @@ function actions($: EngineInterface, L: Words, r: Run, turnId: string | undefine
   return [{ key: 'start', label: L.start, main: true, press: () => send($, L.ask) }]
 }
 
-// The frame as bytes a surface can draw; none when the work folder was cleaned.
-async function pixels($: EngineInterface, frame: Frame | undefined): Promise<string | undefined> {
-  return frame ? (await $.fs.read(frame.file, { as: 'bytes' }).catch(() => undefined))?.base64 : undefined
+// The picture to show, as base64 PNG: the last still while the film is made, a still of the film itself once it is
+// done, since its work folder is deleted by then. Read from the film once, and again only when the file changes.
+const stills = new Map<string, Promise<string | undefined>>()
+async function pixels($: EngineInterface, r: Run): Promise<string | undefined> {
+  if (r.phase === 'done' && r.final) {
+    const { final, dur = 0 } = r
+    const at = (await $.fs.stat(final).catch(() => undefined))?.mtimeMs
+    const key = `${final}@${at}`
+    if (at && !stills.has(key)) stills.set(key, still($, final, dur))
+    const png = await stills.get(key)
+    if (png) return png
+  }
+  return r.frame ? (await $.fs.read(r.frame.file, { as: 'bytes' }).catch(() => undefined))?.base64 : undefined
+}
+
+async function still($: EngineInterface, film: string, dur: number): Promise<string | undefined> {
+  const { exitCode, stdout } = await $.process.run(['node', `${$.plugin.root}/tools/still.mjs`, film, String(dur)]).catch(() => ({ exitCode: 1, stdout: '' }))
+  return exitCode === 0 && stdout ? stdout : undefined
 }
 
 // Opens a file with the computer's own app for it.
@@ -322,10 +337,10 @@ export const register: Register = (on, options) => {
       )
     }
 
-    const png = night ? await pixels($, r.frame) : undefined
+    const png = night ? await pixels($, r) : undefined
     return (
       <Box gap="md" alignItems="center" {...ground}>
-        {night && Svg && (png && r.frame ? <Image key="frame" source={{ png }} columns={14} rows={3} alt={L.frame} /> : <Svg source={EMPTY_FRAME} alt={L.noFrame} width={107} height={60} />)}
+        {night && Svg && (png ? <Image key="frame" source={{ png }} columns={14} rows={3} alt={L.frame} /> : <Svg source={EMPTY_FRAME} alt={L.noFrame} width={107} height={60} />)}
         <Box flexDirection="column" flexGrow={1} flexShrink={1} gap={night ? 'xs' : 0}>
           <Box gap="sm">
             <Text mono size="footnote" color={ORANGE} wrap="truncate-end">{w.head}</Text>
@@ -374,7 +389,7 @@ export const register: Register = (on, options) => {
         </Box>
       )
     }
-    const png = await pixels($, r.frame)
+    const png = await pixels($, r)
     const columns = Math.max(16, Math.min(e.props.bodyColumns - (night ? 4 : 0), 48))
     // A terminal cell is about twice as tall as wide, an app's row a little more than that.
     const rows = Math.round(columns * (e.surface === 'terminal' ? 0.28 : 0.23))
@@ -384,7 +399,7 @@ export const register: Register = (on, options) => {
           {Svg && <Svg source={MARK} alt="" width={14} height={14} />}
           <Text mono weight="medium" size="footnote" {...ink}>THROUGHLINE</Text>
         </Box>
-        {png && r.frame ? <Image key="frame" source={{ png }} columns={columns} rows={rows} alt={`${L.frame}, ${clock(r.frame.t)}`} /> : Svg ? <Svg source={EMPTY_FRAME} alt={L.noFrame} /> : null}
+        {png ? <Image key="frame" source={{ png }} columns={columns} rows={rows} alt={L.frame} /> : Svg ? <Svg source={EMPTY_FRAME} alt={L.noFrame} /> : null}
         <Text mono size="footnote" {...faint}>{w.small || (png ? w.head : L.noFrame.toUpperCase())}</Text>
         <Box flexDirection="column" gap={night ? 'xs' : 0}>
           {L.steps.map((name, i) => {

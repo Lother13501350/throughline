@@ -16,6 +16,7 @@ const PANEL = {
 } as const
 
 const FILM = '/work/app/film'
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
 const SURFACES = ['terminal', 'desktop'] as const
 
 test('tl commands map to the steps of the process', () => {
@@ -45,6 +46,7 @@ for (const surface of SURFACES) {
     on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs: Number.MAX_SAFE_INTEGER, isLink: false } }))
     on('fs.read', () => ({ value: JSON.stringify({ file: 'App', h: 1080, fps: 60 }) }))
     on('process.run', (_, e) => {
+      if (String(e.argv[1]).endsWith('/tools/still.mjs')) return { value: { exitCode: 0, stdout: PNG, stderr: '' } as never }
       opened.push([...e.argv])
       return { value: { exitCode: 0, stdout: '', stderr: '' } as never }
     })
@@ -82,6 +84,11 @@ for (const surface of SURFACES) {
     await $.tool.call({ tool: 'Bash', command: `cd ${FILM} && node /s/tools/tl.mjs final` })
     await $.turn.complete({ turnId: 't2', reason: 'answer', answer: '', durationMs: 1, isAborted: false })
     ui = await $.ui.mount({ ...BAND, surface })
+    // Its picture comes from the film: no still was drawn in this run, and the work folder is gone by now.
+    if (surface === 'desktop') expect(await ui.find({ type: 'Image' })).toBeDefined()
+    const pane = await $.ui.mount({ ...PANEL, surface })
+    expect(await pane.find({ type: 'Image' })).toBeDefined()
+    await pane.unmount()
     await ui.press({ key: 'open-film' })
     expect(opened.at(-1)?.at(-1)).toBe(`${FILM}/delivery/App_1080p60.mp4`)
     await ui.press({ key: 'another' })
@@ -196,7 +203,7 @@ for (const surface of [...SURFACES, 'vscode', 'mobile'] as const) {
     on('fs.exists', () => ({ value: true }))
     on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs: 2000, isLink: false } }))
     on('fs.read', (_, e) => {
-      if (String(e.path).endsWith('now.png')) return { value: { base64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' } as never }
+      if (String(e.path).endsWith('now.png')) return { value: { base64: PNG } as never }
       return { value: broken ? '{"t": 31.2, "sh' : JSON.stringify({ t: 31.2, shot: 4, shots: 9 }) }
     })
     await $.session.start({ cwd: '/work/app', surface, isInteractive: true })
