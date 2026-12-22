@@ -52,7 +52,7 @@ for (const surface of SURFACES) {
     await $.session.start({ cwd: '/work/app', surface, isInteractive: true })
 
     let ui = await $.ui.mount({ ...BAND, surface })
-    expect((await ui.find({ key: 'start' }))?.text).toMatch(/^Make a film of this project( →)?$/)
+    expect((await ui.find({ key: 'start' }))?.text).toBe('Make')
     await ui.press({ key: 'start' })
     expect(sent).toHaveLength(1)
     expect(sent[0]).toContain('throughline skill')
@@ -98,7 +98,7 @@ test('the row speaks Traditional Chinese when asked to', { options: { language: 
     return { text: e.text }
   })
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  expect((await ui.find({ key: 'start' }))?.text).toMatch(/^為這個專案做一部影片( →)?$/)
+  expect((await ui.find({ key: 'start' }))?.text).toBe('製作')
   await ui.press({ key: 'start' })
   expect(sent[0]).toContain('做到 HTML 預覽就停下來等我')
   await ui.unmount()
@@ -201,16 +201,18 @@ for (const surface of [...SURFACES, 'vscode', 'mobile'] as const) {
     })
     await $.session.start({ cwd: '/work/app', surface, isInteractive: true })
 
-    // Before a film: all eleven steps, and what one press does.
-    let band = await $.ui.mount({ ...BAND, surface })
-    await band.press({ key: 'panel' })
-    expect([...open]).toEqual(['film'])
+    // Before a film the row has one button; a panel still open says what it does and does not repeat it.
+    const band = await $.ui.mount({ ...BAND, surface })
+    expect(await band.find({ key: 'panel' })).toBeUndefined()
     let pane = await $.ui.mount({ ...PANEL, surface })
     expect(await pane.find({ type: 'Text', text: /^S11$/ })).toBeDefined()
     expect(await pane.find({ type: 'Text', text: /stops at a preview for you/ })).toBeDefined()
     expect(await pane.find({ type: 'Image' })).toBeUndefined()
-    await pane.press({ key: 'start' })
+    expect(await pane.find({ key: 'start' })).toBeUndefined()
     await pane.unmount()
+    await band.press({ key: 'start' })
+    await band.press({ key: 'panel' })
+    expect([...open]).toEqual(['film'])
     await $.turn.start({ turnId: 't1', text: '' } as never)
 
     // A still drawn with tl frames shows up with its shot.
