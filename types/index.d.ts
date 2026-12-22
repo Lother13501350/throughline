@@ -24,6 +24,6 @@ export type Run = {
 
 declare module 'claude-code' {
   interface PluginState {
-    throughline: { run: Run; panel: boolean }
+    throughline: { run: Run; busy: boolean }
   }
 }

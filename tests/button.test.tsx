@@ -182,6 +182,9 @@ for (const surface of [...SURFACES, 'vscode', 'mobile'] as const) {
     on('session.start', (_, e) => ({ cwd: e.cwd }))
     on('tool.call', () => ({ result: {} }))
     on('prompt.submit', (_, e) => ({ text: e.text }))
+    on('turn.start', (_, e) => ({ turnId: e.turnId }))
+    on('turn.complete', (_, e) => ({ text: e.answer }))
+    on('ui.panes', () => ({ value: [...open].map((id) => ({ id, title: 'Throughline', isShown: true, isFocused: false, isPlaced: true })) }))
     on('ui.open', (_, e) => {
       open.add(e.id)
       return { value: { isPlaced: true } }
@@ -208,6 +211,7 @@ for (const surface of [...SURFACES, 'vscode', 'mobile'] as const) {
     expect(await pane.find({ type: 'Image' })).toBeUndefined()
     await pane.press({ key: 'start' })
     await pane.unmount()
+    await $.turn.start({ turnId: 't1', text: '' } as never)
 
     // A still drawn with tl frames shows up with its shot.
     await $.tool.call({ tool: 'Bash', command: `cd ${FILM} && node /s/tools/tl.mjs clips intro` })
@@ -224,6 +228,18 @@ for (const surface of [...SURFACES, 'vscode', 'mobile'] as const) {
     pane = await $.ui.mount({ ...PANEL, surface, props: { ...PANEL.props, placement: 'widget' } })
     expect(await pane.find({ type: 'Text', text: /^S06 · FOOTAGE$/ })).toBeDefined()
     await pane.unmount()
+
+    // Once the turn has ended Claude waits for the person: nothing to stop.
+    await $.turn.complete({ turnId: 't1', reason: 'answer', answer: '', durationMs: 1, isAborted: false })
+    pane = await $.ui.mount({ ...PANEL, surface })
+    expect(await pane.find({ key: 'stop' })).toBeUndefined()
+    expect(await pane.find({ type: 'Text', text: /^Waiting for your answer/ })).toBeDefined()
+    await pane.unmount()
+
+    // A pane that went away without a word (a restarted session) opens again at the first press.
+    open.clear()
+    await band.press({ key: 'panel' })
+    expect([...open]).toEqual(['film'])
 
     // The same button closes it.
     await band.press({ key: 'panel' })

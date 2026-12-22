@@ -7,4 +7,4 @@ await close(); if (!L.length) process.exit(1); fs.mkdirSync(sheet ? path.dirname
 if (sheet) { const cols = Math.min(+(o.cols || Math.min(4, L.length)), L.length), tag = (t) => Buffer.from(`<svg width="66" height="20"><rect width="66" height="20" fill="#000"/><text x="5" y="15" font-family="Helvetica,Arial" font-size="13" fill="#fff">${t.toFixed(2)}</text></svg>`);
   await sharp({ create: { width: cols * (w + 4) - 4, height: Math.ceil(L.length / cols) * (h + 4) - 4, channels: 3, background: '#808080' } }).composite(L.flatMap(([t, b], i) => { const left = i % cols * (w + 4), top = Math.floor(i / cols) * (h + 4); return [{ input: b, left, top }, { input: tag(t), left, top }]; })).jpeg({ quality: 88 }).toFile(out); }
 else for (const [t, b] of L) fs.writeFileSync(path.join(out, t.toFixed(3).padStart(8, '0') + '.jpg'), b);
-await keepFrame(L[L.length >> 1], F); console.log(`${L.length} stills -> ${out}`); process.exit(bad ? 1 : 0);
+await keepFrame(L[L.length >> 1], F).catch((e) => console.error('no small copy for the button: ' + e.message)); console.log(`${L.length} stills -> ${out}`); process.exit(bad ? 1 : 0);

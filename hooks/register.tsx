@@ -10,7 +10,8 @@ import { EMPTY_FRAME, INK, LINE, MARK, MUTED, NIGHT, ORANGE, ORANGE_LIT, PANEL_I
 
 const IDLE: Run = { phase: 'idle', step: 0, since: 0, conceptWrites: 0 }
 const run = atom({ plugin: 'throughline', key: 'run' } as const, IDLE)
-const panel = atom({ plugin: 'throughline', key: 'panel' } as const, false)
+// Whether a turn of the main conversation is running: the panel is not told, the row is.
+const busy = atom({ plugin: 'throughline', key: 'busy' } as const, false)
 const PANEL = 'film'
 
 const WORDS = {
@@ -166,8 +167,7 @@ async function stop($: EngineInterface, turnId: string | undefined) {
 }
 
 async function togglePanel($: EngineInterface, surface: string) {
-  if (await read($, panel)) return $.ui.close({ id: PANEL })
-  await update($, panel, () => true)
+  if ((await $.ui.panes()).some((p) => p.id === PANEL && p.isPlaced)) return $.ui.close({ id: PANEL })
   await $.ui.open({ id: PANEL, title: 'Throughline', columns: 34, ...(surface === 'desktop' ? { backgroundColor: NIGHT } : {}) })
 }
 
@@ -200,20 +200,18 @@ export const register: Register = (on, options) => {
   let cwd = ''
   let turnId: string | undefined
 
-  on('session.start', ($, e, next) => {
+  on('session.start', async ($, e, next) => {
     cwd = e.cwd.replace(/\\/g, '/').replace(/\/$/, '')
+    await update($, busy, () => false)
     return next(e)
   })
 
-  on('turn.start', ($, e, next) => {
-    if (e.agentId === undefined) turnId = e.turnId
+  on('turn.start', async ($, e, next) => {
+    if (e.agentId === undefined) {
+      turnId = e.turnId
+      await update($, busy, () => true)
+    }
     return next(e)
-  })
-
-  on('ui.close', { id: PANEL }, async ($, e, next) => {
-    const result = await next(e)
-    await update($, panel, () => false)
-    return result
   })
 
   on('tool.call', async ($, e, next) => {
@@ -240,6 +238,7 @@ export const register: Register = (on, options) => {
   on('turn.complete', async ($, e, next) => {
     const result = await next(e)
     if (e.agentId !== undefined) return result
+    await update($, busy, () => false)
     await seeFrame($, cwd)
     const r = await read($, run)
     if (r.phase !== 'working' || r.step < 10) return result
@@ -306,57 +305,52 @@ export const register: Register = (on, options) => {
     ) : (
       <Button key="panel" label={L.panel} onPress={async (press) => { await togglePanel($, press.surface) }} />
     )
-    const ground = night ? <Box position="absolute" top={-2} bottom={-2} left={-4} right={-4} backgroundColor={NIGHT} /> : null
+    // The dark ground stays inside the row's own edges: past them it would cover another plugin's row.
+    const ground = night ? { backgroundColor: NIGHT, borderStyle: 'round', borderColor: LINE, paddingX: 'md' as const, paddingY: 'sm' as const } : {}
 
     if (r.phase === 'idle') {
       return (
-        <Box position="relative" flexDirection="column">
-          {ground}
-          <Box position="relative" gap="sm" alignItems="center">
-            {Svg && <Svg source={MARK} alt="" width={14} height={14} />}
-            <Text mono weight="medium" size="footnote" {...ink}>THROUGHLINE</Text>
-            <Box flexGrow={1} />
-            {night && Svg && e.props.bodyColumns >= 84 && <Svg source={ruler(0)} alt="" width={200} height={10} />}
-            {e.props.bodyColumns >= 56 && <Text mono size="footnote" {...faint}>● 00:00:00:00</Text>}
-            {steps}
-            {can.map(button)}
-          </Box>
+        <Box gap="sm" alignItems="center" {...ground}>
+          {Svg && <Svg source={MARK} alt="" width={14} height={14} />}
+          <Text mono weight="medium" size="footnote" {...ink}>THROUGHLINE</Text>
+          <Box flexGrow={1} />
+          {night && Svg && e.props.bodyColumns >= 84 && <Svg source={ruler(0)} alt="" width={200} height={10} />}
+          {e.props.bodyColumns >= 56 && <Text mono size="footnote" {...faint}>● 00:00:00:00</Text>}
+          {steps}
+          {can.map(button)}
         </Box>
       )
     }
 
     const png = night ? await pixels($, r.frame) : undefined
     return (
-      <Box position="relative">
-        {ground}
-        <Box position="relative" gap="md" alignItems="center" flexGrow={1}>
-          {night && Svg && (png && r.frame ? <Image key="frame" source={{ png }} columns={14} rows={3} alt={L.frame} /> : <Svg source={EMPTY_FRAME} alt={L.noFrame} width={107} height={60} />)}
-          <Box flexDirection="column" flexGrow={1} flexShrink={1} gap={night ? 'xs' : 0}>
-            <Box gap="sm">
-              <Text mono size="footnote" color={ORANGE} wrap="truncate-end">{w.head}</Text>
-              {w.small !== '' && <Text mono size="footnote" wrap="truncate-end" {...faint}>{w.small}</Text>}
-            </Box>
-            <Text weight="semibold" wrap="truncate-end" {...ink}>{w.line}</Text>
-            {r.phase === 'preview' ? <Text size="footnote" wrap="truncate-end" {...faint}>{L.change}</Text>
-              : r.phase === 'done' ? null
-              : Svg ? <Svg source={ruler(w.n)} alt={L.progress(w.n)} width={200} height={10} />
-              : <Text color={ORANGE}>{rulerText(w.n)}</Text>}
+      <Box gap="md" alignItems="center" {...ground}>
+        {night && Svg && (png && r.frame ? <Image key="frame" source={{ png }} columns={14} rows={3} alt={L.frame} /> : <Svg source={EMPTY_FRAME} alt={L.noFrame} width={107} height={60} />)}
+        <Box flexDirection="column" flexGrow={1} flexShrink={1} gap={night ? 'xs' : 0}>
+          <Box gap="sm">
+            <Text mono size="footnote" color={ORANGE} wrap="truncate-end">{w.head}</Text>
+            {w.small !== '' && <Text mono size="footnote" wrap="truncate-end" {...faint}>{w.small}</Text>}
           </Box>
-          {night && can.length > 1 ? (
-            <Box flexDirection="column" alignItems="flex-end" gap="xs">
-              {can.filter((a) => a.main).map(button)}
-              <Box gap="sm" alignItems="center">
-                {steps}
-                {can.filter((a) => !a.main).map(button)}
-              </Box>
-            </Box>
-          ) : (
+          <Text weight="semibold" wrap="truncate-end" {...ink}>{w.line}</Text>
+          {r.phase === 'preview' ? <Text size="footnote" wrap="truncate-end" {...faint}>{L.change}</Text>
+            : r.phase === 'done' ? null
+            : Svg ? <Svg source={ruler(w.n)} alt={L.progress(w.n)} width={200} height={10} />
+            : <Text color={ORANGE}>{rulerText(w.n)}</Text>}
+        </Box>
+        {night && can.length > 1 ? (
+          <Box flexDirection="column" alignItems="flex-end" gap="xs">
+            {can.filter((a) => a.main).map(button)}
             <Box gap="sm" alignItems="center">
               {steps}
-              {can.map(button)}
+              {can.filter((a) => !a.main).map(button)}
             </Box>
-          )}
-        </Box>
+          </Box>
+        ) : (
+          <Box gap="sm" alignItems="center">
+            {steps}
+            {can.map(button)}
+          </Box>
+        )}
       </Box>
     )
   })
@@ -368,7 +362,8 @@ export const register: Register = (on, options) => {
     const night = e.surface === 'desktop'
     const ink = night ? { color: INK } : {}
     const faint = night ? { color: MUTED } : { dimColor: true }
-    const w = say(r, false)
+    const isBusy = await read($, busy)
+    const w = say(r, !isBusy)
     const ground = night ? { backgroundColor: NIGHT } : {}
     // Minimized, the panel is a glance: where the film is, nothing to press.
     if (e.props.placement === 'widget') {
@@ -412,7 +407,7 @@ export const register: Register = (on, options) => {
         {Svg ? <Svg source={ruler(w.n)} alt={L.progress(w.n)} width={200} height={10} /> : <Text color={ORANGE}>{rulerText(w.n)}</Text>}
         <Text size="footnote" {...faint}>{r.phase === 'idle' ? L.about : r.phase === 'preview' ? L.change : w.line}</Text>
         <Box gap="sm" flexWrap="wrap">
-          {actions($, L, r, turnId).map((a) => pill({ Box, Text, Button }, night, a))}
+          {actions($, L, r, turnId).filter((a) => a.key !== 'stop' || isBusy).map((a) => pill({ Box, Text, Button }, night, a))}
         </Box>
       </Box>
     )
