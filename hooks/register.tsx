@@ -281,7 +281,7 @@ export const register: Register = (on, options) => {
     const rest = a.main ? ORANGE : NIGHT
     return (
       <Button key={a.key} label={a.label} plain onPress={press}>
-        <Box key={`${a.key}-face`} paddingX="sm" gap="xs" borderStyle="round" borderColor={a.main ? ORANGE : LINE} backgroundColor={rest} hover={a.main ? { backgroundColor: ORANGE_LIT, borderColor: ORANGE_LIT } : { borderColor: MUTED }}>
+        <Box key={`${a.key}-face`} paddingX="sm" paddingY={0} gap="xs" borderStyle="round" borderColor={a.main ? ORANGE : LINE} backgroundColor={rest} hover={a.main ? { backgroundColor: ORANGE_LIT, borderColor: ORANGE_LIT } : { borderColor: MUTED }}>
           <Text color={a.main ? '#FFFFFF' : INK} weight="semibold" wrap="truncate-end">{a.main && a.key !== 'start' ? `${a.label} →` : a.label}</Text>
         </Box>
       </Button>
