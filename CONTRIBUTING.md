@@ -23,7 +23,9 @@ To try your copy in Claude Code, link it as a skill: `ln -sfn "$PWD" ~/.claude/s
 4. Open a pull request. Its title becomes the commit message on `main`, so write it as a
    [Conventional Commit](https://www.conventionalcommits.org): `fix(clips): keep the mask apart from the colour`.
 
-`main` only takes pull requests whose checks pass.
+`main` only takes pull requests whose checks pass. They run on Linux and Windows. macOS is tested by hand: before a
+release, and for any change to cut-outs, rendering or `setup`, run `node tools/tl.mjs selftest` and
+`node tools/tl.mjs selftest --portable-matte` on a Mac.
 
 ## Rules
 

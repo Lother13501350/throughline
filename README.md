@@ -169,7 +169,7 @@ any renderer that opens a page and takes pictures can render a Throughline film.
 
 | | |
 |---|---|
-| macOS on Apple silicon | used for real films; tested in CI |
+| macOS on Apple silicon | used for real films; self-test run by hand before a release |
 | Linux | tested in CI |
 | Windows | tested in CI, not yet used for a real film |
 

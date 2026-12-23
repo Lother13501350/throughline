@@ -127,7 +127,7 @@ node ~/.claude/skills/throughline/tools/tl.mjs selftest
 
 | | |
 |---|---|
-| macOS（Apple 晶片） | 實際做過影片；CI 測試 |
+| macOS（Apple 晶片） | 實際做過影片；發布前在 Mac 上手動測試 |
 | Linux | CI 測試 |
 | Windows | CI 測試，還沒實際做過影片 |
 
