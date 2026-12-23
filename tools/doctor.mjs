@@ -1,6 +1,7 @@
 // tl doctor: can this computer make a film? Exits with 1 if something needed is missing.
-import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import { spawnSync } from 'node:child_process'; import { TOOLS, HOME, MAC, chrome, python, has, launch, local } from './lib/core.mjs';
+import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import { spawnSync } from 'node:child_process'; import { TOOLS, HOME, MAC, chrome, python, has, launch, local } from './lib/core.mjs'; import { VERSION, latest, newer } from './lib/version.mjs';
 let bad = 0; const say = (ok, name, info) => { if (ok === false) bad++; console.log(`${ok === false ? 'MISSING' : ok === null ? 'note   ' : 'ok     '} ${name.padEnd(15)} ${info}`); };
+const v = await latest(), old = v && newer(v, VERSION); say(old ? null : true, 'Throughline', VERSION + (old ? `  (${v} is out: run  tl update  before the next film)` : v ? '  (newest)' : ''));
 const [nMaj, nMin] = process.versions.node.split('.').map(Number), nodeOk = nMaj > 20 || (nMaj === 20 && nMin >= 9); say(nodeOk, 'Node', process.versions.node + (nodeOk ? '' : '  (20.9 or newer needed)'));
 const pkgs = fs.existsSync(path.join(TOOLS, 'node_modules/playwright-core')) && fs.existsSync(path.join(TOOLS, 'node_modules/sharp')); say(pkgs, 'Node packages', pkgs ? 'installed' : 'run  tl setup');
 const py = python(), r = py && spawnSync(py, ['-c', 'import sys,numpy,scipy,cv2,soundfile,certifi;print(sys.version.split()[0])'], { encoding: 'utf8' }); say(!!(r && !r.status), 'Python', r && !r.status ? r.stdout.trim() + '  ' + py : 'run  tl setup');

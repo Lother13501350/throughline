@@ -5,6 +5,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ## [Unreleased]
 
+### Added
+
+- Before each new film Claude looks for a newer version, says what changed and asks; it updates only after a yes and never
+  during a film. `tl update` does the looking, `tl update --now` the updating, for the plugin and for a cloned folder.
+  `tl doctor` mentions a newer version too. `THROUGHLINE_UPDATES=off` turns the looking off.
+- How to update, in the README.
+
+### Changed
+
+- Your own preferences and your films' ledger lines now go to `~/.throughline/taste.md` and `ledger.md`. In the plugin's
+  folder every update would have replaced them. Lines already added there are brought over.
+
+### Fixed
+
+- `tl setup` no longer changes `tools/package-lock.json`, which could stop a later `git pull` in a cloned folder.
+
 ## [0.4.0] - 2026-12-23
 
 ### Changed

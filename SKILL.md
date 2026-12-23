@@ -55,6 +55,17 @@ Keep these in mind at every step. They are why the process looks the way it does
 
 `TL` below stands for `node <this skill's folder>/tools/tl.mjs`. `TL doctor` says what is missing, `TL setup` installs it (Node 20.9+, Python 3.10+ and ffmpeg must be there), `TL selftest` makes a 4-second film with every tool. `TL` alone lists all commands. Except for `new` and `setup`, run commands inside the film's folder.
 
+## Before each new film
+
+Run `TL update` before anything else. It changes nothing in the skill; it says whether a newer version is out and what changed.
+
+- **A newer version is out:** say in a line or two what it brings, and ask once whether to update first. Yes: run `TL update --now`, read the `SKILL.md` it names again, and carry on from there with the tools of that folder. The button and the panel change after `/reload-plugins`, or when Claude Code is opened again; tell the person so.
+- **No, no answer to be had, nothing newer, or it could not look:** go on with this version and do not bring it up again during this film.
+
+Never update without a yes, and never while a film is under way: its kit and page were copied from the version it began with.
+
+`~/.throughline/taste.md` and `~/.throughline/ledger.md` belong to the person and outlast every update; `TL update` names them if they exist. New preferences and new ledger lines go there, never into the skill's own `references/`, which an update replaces. Where the person's taste differs from the skill's, theirs holds.
+
 ## The process
 
 Read the reference for a step when you reach it, not before.
@@ -73,7 +84,7 @@ Read the reference for a step when you reach it, not before.
 | 10 Preview | `delivery/<film>_preview.html` - **stop here and wait for approval** | [references/delivery.md](references/delivery.md) |
 | 11 Final | MP4, quality report, voice-over script, voice mix | same |
 
-Start with `TL new <folder> "Title"`. Read [references/taste.md](references/taste.md) (the owner's standing preferences) and [references/ledger.md](references/ledger.md) (what earlier films already used) before step 2.
+Start with `TL new <folder> "Title"`. Read [references/taste.md](references/taste.md) (the owner's standing preferences) and [references/ledger.md](references/ledger.md) (what earlier films already used) before step 2, and the person's own two files with the same names in `~/.throughline`.
 
 The full order inside those steps, for when you lose track: study the craft, check the tools, get the real logo, analyse its geometry and plan the ending backwards, set the creative direction, design the visual system, design the interface or spatial system, write the script, list the shots, draw the storyboard, define the camera and motion system, build the components, the micro-interactions, the layout morphing, the spatial animation, the camera choreography, the seamless transitions, the transition into the logo, the logo ending, then the sound design, the music sync, colour and light finishing, review, preview, final, quality control, fix and render again.
 
@@ -83,7 +94,7 @@ Send the one-sentence value, the core flow, the chosen world and the storyboard 
 
 ### Every film is new
 
-The method repeats; the film must not. `TL new` deliberately brings an empty drawing kit: easing, paths, type, footage, depth, and no look at all. Before choosing a world, read the ledger; afterwards add a line for this film. If the new film shares its world's field, its dominant colour or its signature transition with a line in there, choose again.
+The method repeats; the film must not. `TL new` deliberately brings an empty drawing kit: easing, paths, type, footage, depth, and no look at all. Before choosing a world, read both ledgers; afterwards add a line for this film to `~/.throughline/ledger.md`. If the new film shares its world's field, its dominant colour or its signature transition with a line in there, choose again.
 
 ### Be honest about what you know
 
@@ -97,4 +108,4 @@ The method repeats; the film must not. `TL new` deliberately brings an empty dra
 - "It does not flow", "too static", "too much camera": go back to the handoff column of the storyboard, not to the easing. See "When it feels wrong" in [references/motion.md](references/motion.md).
 - A change to a few seconds: change only those, rebuild the preview, say which seconds changed.
 - After the final exists: re-render only the changed frames (delete them from `work/seq`, run `TL render` again). A new voice or sound never needs a render.
-- They say what they like or dislike in general: add it to [references/taste.md](references/taste.md) with the reason, so the next film starts there.
+- They say what they like or dislike in general: add it to `~/.throughline/taste.md` with the reason, so the next film starts there.

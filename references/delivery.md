@@ -41,6 +41,6 @@ In the chat: the files, what was checked and what was not, and that somebody sho
 
 Then finish the job:
 
-- add this film's line to [ledger.md](ledger.md);
-- add new general preferences to [taste.md](taste.md);
+- add this film's line to `~/.throughline/ledger.md`, in the columns of [ledger.md](ledger.md);
+- add new general preferences to `~/.throughline/taste.md`;
 - delete `work/` and, after asking, the raw footage. Keep `src/`, `docs/`, `audio/`, `assets/`, `film.json`, so the film can be changed later.

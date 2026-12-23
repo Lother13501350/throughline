@@ -47,6 +47,22 @@
 
 按鈕需要 Claude Code 2.1.287 以上，在終端機、桌面 App 的 Code 分頁和 VS Code 擴充功能都看得到。要讓按鈕顯示中文，把外掛的 `language` 選項設成 `zh-Hant`。
 
+### 更新
+
+每次開始做新片前，Claude 會看看有沒有新版。有的話會告訴你改了什麼，問你要不要更新；你說好才會更新，片子做到一半時不會動。
+
+0.4.0 以前的版本還不會檢查，請先手動更新一次，再重開 Claude Code：
+
+```sh
+claude plugin update throughline@throughline
+```
+
+如果是用 clone 的方式安裝：執行 `git -C ~/.claude/skills/throughline pull`，再跑一次下面的 `setup`。如果 git 停在 `tools/package-lock.json`（0.1.0 的 `setup` 會改到它），先執行 `git -C ~/.claude/skills/throughline checkout tools/package-lock.json` 還原，再 pull 一次。
+
+想讓新版自動裝好、不用每次問，在終端機打開 `/plugin`，到 **Marketplaces** 選 `throughline`，打開自動更新。非官方的外掛，Claude Code 預設是關閉的。
+
+你自己的偏好和做過的片都記在 `~/.throughline`，更新不會動到。
+
 ### 不用外掛
 
 Claude Code 版本較舊，或想改一份自己的版本時，可以自己把技能資料夾放好：
@@ -91,7 +107,7 @@ node ~/.claude/skills/throughline/tools/tl.mjs selftest
 
 ## 不會一直重複
 
-技能只帶方法，不帶風格。每部新片都從空白的繪圖工具開始，只有緩動、路徑、文字、素材處理和透視空間，沒有任何顏色、材質或轉場。[`references/ledger.md`](references/ledger.md) 記下以前的片用過的比喻領域、顏色和招牌轉場，新片不能重複，做完再加上自己的一行。
+技能只帶方法，不帶風格。每部新片都從空白的繪圖工具開始，只有緩動、路徑、文字、素材處理和透視空間，沒有任何顏色、材質或轉場。[`references/ledger.md`](references/ledger.md) 記下以前的片用過的比喻領域、顏色和招牌轉場，新片不能重複，做完再把自己的一行加到 `~/.throughline/ledger.md`。
 
 ## 工具
 
@@ -109,19 +125,22 @@ node ~/.claude/skills/throughline/tools/tl.mjs selftest
 | `same`、`qc` | 比較兩次算圖；檢查成品檔案 |
 | `vo-find`、`vo-mix`、`vo-join` | 找出錄音裡的句子、擺放混音、加到影片上 |
 | `setup`、`doctor`、`selftest` | 安裝、檢查、測試 |
+| `update` | 有沒有新版、改了什麼；`update --now` 才會安裝 |
 
 ## 設定
 
 | 位置 | 內容 |
 |---|---|
-| [`references/taste.md`](references/taste.md) | 長期偏好，例如純黑背景、只做 16:9。改這個檔案就能變成你自己的技能。 |
-| [`references/ledger.md`](references/ledger.md) | 以前的片用過什麼，每做一部就多一行。 |
+| [`references/taste.md`](references/taste.md) | 長期偏好，例如純黑背景、只做 16:9。 |
+| [`references/ledger.md`](references/ledger.md) | 最早幾部片用過什麼。 |
+| `~/.throughline/taste.md`、`ledger.md` | 你自己的偏好（和上面不同時以你的為準）和你做過的片。Claude 會往裡面加，你也可以自己改。 |
 | `~/.throughline/local.json` | 單台電腦的設定：`chrome`、`python`，以及取代 `tl final` 的 `final` 指令，例如改到別台機器算圖 |
 | 外掛選項 `language` | 按鈕的語言：`en`（預設）或 `zh-Hant` |
 | `THROUGHLINE_HOME` | Python 環境和模型的位置，預設 `~/.throughline` |
 | `THROUGHLINE_CHROME`、`THROUGHLINE_PYTHON` | 指定要用的瀏覽器或 Python |
 | `THROUGHLINE_MATTE=portable` | macOS 上也改用開源去背模型 |
 | `THROUGHLINE_GPU` | 瀏覽器的繪圖參數，給特殊顯示卡驅動的算圖主機用 |
+| `THROUGHLINE_UPDATES=off` | 不檢查有沒有新版 |
 
 ## 平台
 
@@ -142,6 +161,8 @@ node ~/.claude/skills/throughline/tools/tl.mjs selftest
 | Claude Code 開著時 | 按鈕的程式會看 Claude 執行的指令和改的檔案，只用來判斷影片做到第幾步，記在 Claude Code 這次對話自己的狀態裡。 |
 | 按下 **Make** | 把一段寫好的要求放進輸入框送給 Claude，和你自己打字一樣。 |
 | `tl setup`，只跑一次 | 從 npm 把 `playwright-core`、`sharp` 裝進技能資料夾；從 PyPI 把 `numpy`、`scipy`、`opencv-python-headless`、`soundfile`、`certifi`，需要時加上 `onnxruntime`，裝進 `~/.throughline`。找不到 Chrome 或 Edge 時，從 Playwright 下載無介面的 Chromium。 |
+| 每次做新片前，以及執行 `tl doctor` 時 | 從 GitHub 讀這個 repo 的版本號和更新紀錄。請求裡沒有任何關於你或專案的資料。設定 `THROUGHLINE_UPDATES=off` 就不會讀。 |
+| 你同意更新時 | 執行 `claude plugin update`（clone 的資料夾則是 `git pull`），再跑 `tl setup`。 |
 | 沒有 macOS Vision 時第一次去背 | 從 GitHub 把兩個[模型](#第三方模型)下載到 `~/.throughline`。 |
 | 研究、素材和音樂 | Claude 會讀產品的網站，並從它選的來源下載素材，例如 Pexels 和 Mixkit。`tl posters` 會從 Pexels 抓縮圖。每個來源都寫進影片的 `docs/`。 |
 | 預覽和算圖 | 用本機 `127.0.0.1` 的網頁伺服器和無介面瀏覽器讀影片資料夾。做好的預覽不會從網路載入任何東西。 |

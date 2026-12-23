@@ -69,6 +69,26 @@ way.
 The button needs Claude Code 2.1.287 or later and shows in the terminal, the desktop app's Code tab and the VS Code
 extension. To have it in Traditional Chinese, set the plugin's `language` option to `zh-Hant`.
 
+### Updating
+
+Before each new film, Claude looks whether a newer version is out. If there is one, it tells you what changed and asks;
+it updates only if you say yes, and never in the middle of a film.
+
+Versions up to 0.4.0 do not look yet, so update those once by hand, then open Claude Code again:
+
+```sh
+claude plugin update throughline@throughline
+```
+
+If you cloned the folder instead: `git -C ~/.claude/skills/throughline pull`, then `setup` as below. If git
+stops at `tools/package-lock.json`, which `setup` of 0.1.0 changed, put that file back and pull again:
+`git -C ~/.claude/skills/throughline checkout tools/package-lock.json`.
+
+To have every new version installed without being asked, open `/plugin` in the terminal, go to **Marketplaces**, choose
+`throughline` and turn on auto-update. Claude Code leaves it off for plugins that are not its own.
+
+Your own preferences and the list of your films live in `~/.throughline`, where no update touches them.
+
 ### Without the plugin
 
 On an older Claude Code, or to work on a copy you can edit, put the skill folder in place yourself:
@@ -118,7 +138,8 @@ The four questions of step 2:
 
 The skill brings a method and no look. A new film starts from an empty drawing kit: easing, paths, type, footage, depth, and
 no colours, textures or transitions. [`references/ledger.md`](references/ledger.md) lists what earlier films used: field
-of the metaphor, colours, signature transition. A new film may not share them, and adds its own line when it is done.
+of the metaphor, colours, signature transition. A new film may not share them, and adds its own
+line to `~/.throughline/ledger.md` when it is done.
 
 ## Tools
 
@@ -136,6 +157,7 @@ Run them in a film's folder as `node <skill>/tools/tl.mjs <command>`. The agent 
 | `same`, `qc` | compare two renders; check the finished file |
 | `vo-find`, `vo-mix`, `vo-join` | find phrases in a recording, place and mix them, add them to the film |
 | `setup`, `doctor`, `selftest` | install, check, test |
+| `update` | is there a newer version, and what changed; `update --now` installs it |
 
 How a film folder works:
 
@@ -153,14 +175,16 @@ docs/            idea, storyboard, sources
 
 | Where | What |
 |---|---|
-| [`references/taste.md`](references/taste.md) | standing preferences, for example pure black backgrounds and 16:9 only. Edit it to make the skill yours. |
-| [`references/ledger.md`](references/ledger.md) | what earlier films used. Grows with every film. |
+| [`references/taste.md`](references/taste.md) | standing preferences, for example pure black backgrounds and 16:9 only. |
+| [`references/ledger.md`](references/ledger.md) | what the first films used. |
+| `~/.throughline/taste.md`, `ledger.md` | your own preferences, which win over the ones above, and your own films. Claude adds to them; edit them as you like. |
 | `~/.throughline/local.json` | one computer's settings: `chrome`, `python`, and `final`, a command that replaces `tl final`, for example to render on another machine |
 | plugin option `language` | the button's language: `en` (the default) or `zh-Hant` |
 | `THROUGHLINE_HOME` | where the Python environment and models live, `~/.throughline` by default |
 | `THROUGHLINE_CHROME`, `THROUGHLINE_PYTHON` | a browser or Python to use instead of the one found |
 | `THROUGHLINE_MATTE=portable` | use the open cut-out models on macOS too |
 | `THROUGHLINE_GPU` | browser graphics flags, for a render server with an unusual driver |
+| `THROUGHLINE_UPDATES=off` | never look for a newer version |
 
 The render page has a small contract, `window.__setup()`, `window.__frame(t)`, `window.__blur(t)` and `window.DUR`, so
 any renderer that opens a page and takes pictures can render a Throughline film.
@@ -186,6 +210,8 @@ to its author: no usage figures, no film, no project files.
 | Claude Code is open | The button's code sees the shell commands and file edits Claude makes, only to tell which step the film has reached. It keeps that in Claude Code's own state for the session. |
 | You press **Make** | It puts a written request in the prompt box and sends it to Claude, as if you had typed it. |
 | `tl setup`, once | Installs `playwright-core` and `sharp` from npm into the skill folder, and `numpy`, `scipy`, `opencv-python-headless`, `soundfile`, `certifi` and, where needed, `onnxruntime` from PyPI into `~/.throughline`. If there is no Chrome or Edge, downloads a headless Chromium from Playwright. |
+| Before a new film, and in `tl doctor` | Reads this repository's version number and changelog from GitHub. Nothing about you or your project is in the request. `THROUGHLINE_UPDATES=off` stops it. |
+| You say yes to an update | Runs `claude plugin update` (or `git pull` in a cloned folder), then `tl setup`. |
 | First cut-out without macOS Vision | Downloads the two [models](#third-party-models) from GitHub into `~/.throughline`. |
 | Research, footage and music | Claude reads the product's website and downloads material from the sources it chooses, such as Pexels and Mixkit. `tl posters` fetches thumbnails from Pexels. Every source is written into the film's `docs/`. |
 | Preview and render | A local web server on `127.0.0.1` and a headless browser read the film folder. A finished preview loads nothing from the network. |

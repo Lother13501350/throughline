@@ -3,6 +3,7 @@
 import fs from 'node:fs'; import path from 'node:path'; import { spawnSync } from 'node:child_process'; import { TOOLS, python } from './lib/core.mjs';
 const N = 'node', P = 'python', C = {
   setup: [N, 'setup.mjs', 'install what the tools need (once per computer)'], doctor: [N, 'doctor.mjs', 'check this computer, say what is missing'], selftest: [N, 'selftest.mjs', 'make a 4-second test film with every tool'],
+  update: [N, 'update.mjs', '[--now]  is there a newer version? --now installs it'],
   new: [N, 'new.mjs', '<folder> ["Title"]  start a film folder'],
   posters: [P, 'posters.py', '<out.jpg> <id/name> ...  thumbnails of Pexels videos on one sheet'], look: [P, 'look.py', '<out.jpg> <video> ...  ten moments of each video'],
   clips: [P, 'clips.py', '[name ...] [--final]  footage in film.json -> cut-out frames'], track: [P, 'track.py', '<clip> <spec.json>  follow one object through a clip'],
@@ -17,6 +18,6 @@ const [, , cmd, ...args] = process.argv;
 if (!C[cmd]) { console.log('tl <command>\n' + Object.entries(C).map(([k, v]) => `  ${k.padEnd(9)} ${v[2]}`).join('\n')); process.exit(cmd ? 2 : 0); }
 const [kind, file] = C[cmd]; let exe = process.execPath;
 if (kind === P) { exe = python(); if (!exe) { console.error('Python tools are not set up yet: run  tl setup'); process.exit(2); } }
-else if (!['setup.mjs', 'doctor.mjs', 'new.mjs'].includes(file) && !fs.existsSync(path.join(TOOLS, 'node_modules/playwright-core'))) { console.error('not set up yet: run  tl setup'); process.exit(2); }
+else if (!['setup.mjs', 'doctor.mjs', 'new.mjs', 'update.mjs'].includes(file) && !fs.existsSync(path.join(TOOLS, 'node_modules/playwright-core'))) { console.error('not set up yet: run  tl setup'); process.exit(2); }
 const r = spawnSync(exe, [...(kind === P ? ['-B'] : []), path.join(TOOLS, kind === P ? 'py' : '.', file), ...args], { stdio: 'inherit', env: { ...process.env, PYTHONPATH: path.join(TOOLS, 'py'), PYTHONUTF8: '1' } });
 process.exit(r.status ?? 1);
