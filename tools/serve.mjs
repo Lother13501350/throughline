@@ -1,6 +1,17 @@
-// node serve.mjs <preview.html>   serves that one file to this computer only and prints its address: the desktop app's browser opens no file over 20 MB.
-import fs from 'node:fs'; import http from 'node:http'; import path from 'node:path';
-const file = path.resolve(process.argv[2] || ''), at = '/' + encodeURIComponent(path.basename(file)); if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) { console.error('no file ' + file); process.exit(1); }
-const s = http.createServer((q, r) => { if (q.headers.host !== `127.0.0.1:${s.address().port}` || q.url.split('?')[0] !== at) { r.writeHead(404); return r.end(); }
-  const f = fs.createReadStream(file); f.on('open', () => r.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })); f.on('error', () => { if (!r.headersSent) r.writeHead(404); r.end(); }); f.pipe(r); });
+// node serve.mjs <preview.html>   shows that one file to this computer only, and prints its address. The plugin runs it: the desktop app's
+// browser opens no file over 20 MB, and a page from here can hand over what the person pointed at. The address holds a secret, so no
+// other page can find it. What is handed over goes to work/asked.json for `tl change`, and its words are printed as one line: ask "...".
+// An open page keeps a line to here: it hears when the preview was packed again, and `pages N` is printed when one opens or closes.
+import crypto from 'node:crypto'; import fs from 'node:fs'; import http from 'node:http'; import path from 'node:path';
+const file = path.resolve(process.argv[2] || ''), at = `/${crypto.randomBytes(18).toString('base64url')}/${encodeURIComponent(path.basename(file))}`, folder = path.dirname(path.dirname(file)), asked = path.join(folder, 'work/asked.json'); if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) { console.error('no file ' + file); process.exit(1); }
+const page = (q, r, f) => { const s = fs.statSync(f, { throwIfNoEntry: false }); if (!s?.isFile()) { r.writeHead(404); return r.end(); } const h = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' }; if (q.method === 'HEAD') { r.writeHead(200, h); return r.end(); }
+  const d = fs.createReadStream(f); d.on('open', () => r.writeHead(200, h)); d.on('error', () => { if (!r.headersSent) r.writeHead(404); r.end(); }); d.pipe(r); };
+const take = (q, r) => { const no = (n) => { r.writeHead(n); r.end(); }; if (q.headers.origin !== `http://127.0.0.1:${s.address().port}` || !/^application\/json/.test(q.headers['content-type'] || '') || !fs.existsSync(path.join(folder, 'film.json'))) return no(403);
+  let d = '', big = false; q.setEncoding('utf8'); q.on('data', (x) => { if ((d += x).length > 5e5) { big = true; d = ''; } }); q.on('end', () => { if (big) return no(413); try { const b = JSON.parse(d); if (typeof b.text !== 'string' || !b.text.trim() || !Array.isArray(b.asked?.items)) return no(400);
+    let old = []; try { old = JSON.parse(fs.readFileSync(asked, 'utf8')).items || []; } catch { /* nothing is waiting */ } fs.mkdirSync(path.dirname(asked), { recursive: true }); fs.writeFileSync(asked, JSON.stringify({ ...b.asked, items: [...old, ...b.asked.items] }, null, 1)); console.log('ask ' + JSON.stringify(b.text)); r.writeHead(204); r.end(); } catch { no(400); } }); };
+const etag = () => { const s = fs.statSync(file, { throwIfNoEntry: false }); return s?.isFile() ? String(Math.round(s.mtimeMs)) : ''; }, pages = new Set(); let told = '';
+const listen = (q, r) => { r.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }); r.write(`data: ${etag()}\n\n`); pages.add(r); console.log('pages ' + pages.size); q.on('close', () => { pages.delete(r); console.log('pages ' + pages.size); }); };
+setInterval(() => { const e = etag(); if (e && e !== told) { told = e; for (const r of pages) r.write(`data: ${e}\n\n`); } }, 1000);
+const s = http.createServer((q, r) => { const p = q.url.split('?')[0]; if (q.headers.host !== `127.0.0.1:${s.address().port}`) { r.writeHead(404); return r.end(); }
+  if ((q.method === 'GET' || q.method === 'HEAD') && p === at) return page(q, r, file); if (q.method === 'GET' && p === at + '/before') return page(q, r, path.join(folder, 'work/before.html')); if (q.method === 'GET' && p === at + '/live') return listen(q, r); if (q.method === 'POST' && p === at) return take(q, r); r.writeHead(404); r.end(); });
 s.listen(0, '127.0.0.1', () => console.log(`http://127.0.0.1:${s.address().port}${at}`));

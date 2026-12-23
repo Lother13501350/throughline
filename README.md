@@ -47,8 +47,13 @@ it, and Claude reads the project (its README, interface, copy and logo files), c
 the tools need, then works through the steps. The row shows the step it has reached and has a **Stop** button; in the
 desktop app and VS Code a red light blinks while Claude is at work. It stops at the HTML preview: the row then has
 **Open preview**, and **Make the final** once you are happy. In the desktop app the preview opens beside the chat by
-itself, and again when you press the picture; elsewhere **Open preview** opens it in your browser. To change
-something, say so in the prompt box.
+itself, and again when you press the picture; elsewhere **Open preview** opens it in your browser.
+
+**3. Point at what should change.** Click the preview to pause it on a thing: a bottle, a headline, a clip. Drag it, resize
+it, retype its words, or write what you want ("heavier, like real glass"). For the background, or any spot that is not a
+thing, pause and drag a box on empty space; drag along the strip under the picture for a stretch of time. The first time
+you pause, everything you can click lights up with its name. Your list builds up below; **Send to Claude** hands it over, and the next preview shows what
+changed, with a line you can drag between before and after. You can also just say it in the prompt box.
 
 In a new, empty chat in the desktop app, the film begins with your first message: press **Make**, then send anything, or
 say what you want from the film ("30 seconds, for teachers").
@@ -163,6 +168,7 @@ Run them in a film's folder as `node <skill>/tools/tl.mjs <command>`. The agent 
 | `music`, `sound` | tempo, first beat and energy per bar; build and measure the soundtrack |
 | `frames`, `scan` | stills; every frame checked for jumps, flashes, stillness and colliding words |
 | `pack`, `play` | the one-file preview; play it to the end like a viewer and count late frames |
+| `change` | take over what you pointed at in the preview and list what is left to make |
 | `blur`, `render`, `encode`, `final` | motion blur per frame, all frames, MP4 and a 720p copy, then `qc` |
 | `same`, `qc` | compare two renders; check the finished file |
 | `vo-find`, `vo-mix`, `vo-join` | find phrases in a recording, place and mix them, add them to the film |
@@ -219,6 +225,7 @@ to its author: no usage figures, no film, no project files.
 |---|---|
 | Claude Code is open | The button's code sees the shell commands and file edits Claude makes, only to tell which step the film has reached. It keeps that in Claude Code's own state for the session. |
 | You press **Make** | It puts a written request in the prompt box and sends it to Claude, as if you had typed it. |
+| You press **Send to Claude** in the preview | The page hands your list of changes to the local server on `127.0.0.1`, which writes it to the film's `work/asked.json`; the button then sends it to Claude as a message. Nothing goes to anyone else. |
 | `tl setup`, once | Installs `playwright-core` and `sharp` from npm into the skill folder, and `numpy`, `scipy`, `opencv-python-headless`, `soundfile`, `certifi` and, where needed, `onnxruntime` from PyPI into `~/.throughline`. If there is no Chrome or Edge, downloads a headless Chromium from Playwright. |
 | Before a new film, and in `tl doctor` | Reads this repository's version number and changelog from GitHub. Nothing about you or your project is in the request. `THROUGHLINE_UPDATES=off` stops it. |
 | You say yes to an update | Runs `claude plugin marketplace update` and `claude plugin update` (or `git pull` in a cloned folder), then `tl setup`. |

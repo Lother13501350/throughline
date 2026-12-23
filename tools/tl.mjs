@@ -10,6 +10,7 @@ const N = 'node', P = 'python', C = {
   music: [P, 'music.py', '<track> ...  tempo, first beat, loudness, where it rises and falls'], sound: [P, 'sound.py', 'run audio/sound.py and measure the result'],
   frames: [N, 'frames.mjs', '<out.jpg|folder> <t> <a:b:step> ...  stills'], scan: [N, 'scan.mjs', '[a] [b]  every frame: jumps, stillness, text that collides'],
   pack: [N, 'pack.mjs', 'one HTML file that plays the film'], play: [N, 'play.mjs', 'watch that file to the end like a viewer, count late frames'],
+  change: [N, 'change.mjs', '[--done 1 2|all]  what the person pointed at in the preview: apply it, list the rest'],
   blur: [N, 'blur.mjs', 'work out the motion blur of every frame'], render: [N, 'render.mjs', 'all frames at full size (options inside)'], encode: [N, 'encode.mjs', 'frames + sound -> MP4'], final: [N, 'final.mjs', 'clips --final, blur, render, encode, check'],
   same: [P, 'same.py', '<frames> <frames again>  compare two renders'], qc: [P, 'qc.py', '<film.mp4>  check the finished file'],
   'vo-find': [P, 'vo_find.py', '<recording>  where every phrase starts and ends'], 'vo-mix': [P, 'vo_mix.py', 'place the voice from docs/vo_cuts.json and mix'], 'vo-join': [N, 'vo_join.mjs', 'put the voice mix on the finished film, picture untouched'],

@@ -106,6 +106,7 @@ The method repeats; the film must not. `TL new` deliberately brings an empty dra
 ## If the person brings a change
 
 - "It does not flow", "too static", "too much camera": go back to the handoff column of the storyboard, not to the easing. See "When it feels wrong" in [references/motion.md](references/motion.md).
+- They pointed at it in the preview (the message lists numbered changes): run `TL change`. It puts what they did by hand into the film and lists the rest with second, place and line of code. See "Changes from the preview" in [references/delivery.md](references/delivery.md).
 - A change to a few seconds: change only those, rebuild the preview, say which seconds changed.
 - After the final exists: re-render only the changed frames (delete them from `work/seq`, run `TL render` again). A new voice or sound never needs a render.
 - They say what they like or dislike in general: add it to `~/.throughline/taste.md` with the reason, so the next film starts there.

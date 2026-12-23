@@ -7,6 +7,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ### Added
 
+- Point at the preview to change the film. Click a thing on the paused picture to move it, resize it, retype its words,
+  remove it, or write what should change; drag on empty ground for an area, or along the strip for a stretch of time. A
+  change is for this shot or the whole film. What is done by hand shows at once and is exactly what the final draws.
+- The first time a preview is paused, everything that can be clicked lights up with its name for a moment.
+- **Send to Claude** in the preview: with the plugin the list arrives in the chat by itself; without it the page copies the
+  message to paste.
+- The next preview lists what changed, plays only those seconds, undoes any of it, and compares with the version before
+  along a line you can drag. `tl pack --clean` leaves this out.
+- `tl change` takes over the list: edits made by hand go into `film.json` (`"edits"`), the rest is listed with its second,
+  place and line of code. `thing()` in the drawing kit names what can be pointed at. A film started with an earlier version
+  has no names yet: there you can mark areas and stretches of time.
 - Before each new film Claude looks for a newer version, says what changed and asks; it updates only after a yes and never
   during a film. `tl update` does the looking, `tl update --now` the updating, for the plugin and for a cloned folder.
   `tl doctor` mentions a newer version too. `THROUGHLINE_UPDATES=off` turns the looking off.
@@ -14,6 +25,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ### Changed
 
+- The preview's time bar is a strip of pictures from the film.
+- The plugin always shows the preview from its local server, at an address no other page can guess, and the open preview
+  reloads itself once it is packed again.
 - Your own preferences and your films' ledger lines now go to `~/.throughline/taste.md` and `ledger.md`. In the plugin's
   folder every update would have replaced them. Lines already added there are brought over.
 

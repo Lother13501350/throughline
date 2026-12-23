@@ -31,7 +31,7 @@ const WORDS = {
     resume: 'Continue',
     close: 'Close',
     preview: 'Your preview is ready',
-    change: 'To change something, say so below.',
+    change: 'To change something, click it in the preview, or say so below.',
     openPreview: 'Open preview',
     makeFinal: 'Make the final',
     done: 'Your film is ready',
@@ -64,7 +64,7 @@ const WORDS = {
     resume: '繼續',
     close: '關閉',
     preview: '預覽做好了',
-    change: '要修改的話，直接在下方說。',
+    change: '要修改的話，在預覽上點它，或直接在下方說。',
     openPreview: '打開預覽',
     makeFinal: '做正式版',
     done: '影片完成了',
@@ -89,7 +89,7 @@ const COMMANDS: Record<string, number> = {
   music: 5,
   posters: 6, look: 6, clips: 6, track: 6,
   sound: 8,
-  pack: 10, play: 10,
+  change: 10, pack: 10, play: 10,
   blur: 11, render: 11, encode: 11, final: 11, qc: 11, 'vo-find': 11, 'vo-mix': 11, 'vo-join': 11,
 }
 
@@ -216,8 +216,20 @@ async function still($: EngineInterface, film: string, dur: number): Promise<str
   return exitCode === 0 && stdout ? stdout : undefined
 }
 
-// The address of a local server for one file, started once and kept until the session ends.
+// What the person pointed at in the preview, sent from the page itself: their words go to Claude as a message of theirs, and the
+// run goes back to work until the preview is packed again.
+async function take($: EngineInterface, preview: string, text: string) {
+  const now = await $.clock.now()
+  const film = preview.replace(/\/delivery\/[^/]+$/, '')
+  await update($, run, (x): Run => ({ ...(x.phase === 'idle' || x.phase === 'done' ? { ...IDLE, since: now } : x), phase: 'working', step: 10, film, preview, asked: text }))
+  await $.prompt.submit({ text, asUser: true }).catch(() => undefined)
+}
+
+// The address of a local server for one preview, started once and kept until the session ends.
 const served = new Map<string, Promise<string | undefined>>()
+// How many pages show it now, and the tab it was opened in, so that it is not opened a second time.
+const pages = new Map<string, number>()
+const tabs = new Map<string, string>()
 function serve($: EngineInterface, file: string): Promise<string | undefined> {
   const known = served.get(file)
   if (known) return known
@@ -228,13 +240,20 @@ function serve($: EngineInterface, file: string): Promise<string | undefined> {
         for await (const { stream, text } of $.process.spawn({ argv: ['node', `${$.plugin.root}/tools/serve.mjs`, file] })) {
           if (stream !== 'stdout') continue
           said += text
-          const url = /(http:\S+)\s/.exec(said)?.[1]
-          if (url) resolve(url)
+          const lines = said.split('\n')
+          said = lines.pop() ?? ''
+          for (const line of lines) {
+            if (line.startsWith('http:')) resolve(line.trim())
+            if (line.startsWith('pages ')) pages.set(file, Number(line.slice(6)))
+            const words = line.startsWith('ask ') ? parse<{ text: string }>(`{"text":${line.slice(4)}}`).text : undefined
+            if (words) await take($, file, words)
+          }
         }
       } catch {
         // Without it the preview opens in the computer's browser.
       }
       served.delete(file)
+      pages.delete(file)
       resolve(undefined)
     })()
   })
@@ -243,18 +262,27 @@ function serve($: EngineInterface, file: string): Promise<string | undefined> {
 }
 
 // Opens the preview in the desktop app's own browser and brings that column on screen: a page opened in a closed
-// column stays out of sight. False when the app did not open it.
+// column stays out of sight. It comes from a small local server, so the page can send back what the person pointed
+// at, and because that browser takes no file over 20 MB. False when the app did not open it.
 async function playBeside($: EngineInterface, file: string): Promise<boolean> {
-  const url = `file://${file.startsWith('/') ? '' : '/'}${encodeURI(file).replace(/#/g, '%23').replace(/\?/g, '%3F')}`
-  const open = (address: string) => $.mcp.call('Claude Browser', 'preview_start', { url: address }).catch(() => undefined)
-  let opened = await open(url)
-  // It takes no file over 20 MB, which a film with much footage is: that one it gets from a small local server.
-  if (opened?.isError) {
-    const address = await serve($, file)
-    opened = address ? await open(address) : undefined
+  const show = () => $.mcp.call('ccd_view', 'show_pane', { pane: 'preview' }).catch(() => undefined)
+  const tab = tabs.get(file)
+  if (tab && pages.get(file)) {
+    const there = await $.mcp.call('Claude Browser', 'tabs_select', { tabId: tab }).catch(() => undefined)
+    if (there && !there.isError) {
+      await show()
+      return true
+    }
   }
+  const open = (address: string) => $.mcp.call('Claude Browser', 'preview_start', { url: address }).catch(() => undefined)
+  const address = await serve($, file)
+  let opened = address ? await open(address) : undefined
+  // Without the server it still plays from the file; what is pointed at is then copied to be pasted here.
+  if (!opened || opened.isError) opened = await open(`file://${file.startsWith('/') ? '' : '/'}${encodeURI(file).replace(/#/g, '%23').replace(/\?/g, '%3F')}`)
   if (!opened || opened.isError) return false
-  await $.mcp.call('ccd_view', 'show_pane', { pane: 'preview' }).catch(() => undefined)
+  const opens = /"tabId":\s*"([^"]+)"/.exec(opened.content.map((x) => (x.type === 'text' ? x.text : '')).join('\n'))?.[1]
+  if (opens) tabs.set(file, opens)
+  await show()
   return true
 }
 

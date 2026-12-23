@@ -2,11 +2,21 @@
 
 ## Preview
 
-`TL pack` makes one HTML file with code, footage, fonts and sound inside (about 30-80 MB). It opens with a double click, offline, in Chrome, Edge or Safari; it has play, a time bar, buttons for the shots and captions for the planned voice-over. For the captions, write `docs/vo.json`: `[[from, to, "words"], ...]`.
+`TL pack` makes one HTML file with code, footage, fonts and sound inside (about 30-80 MB). It opens with a double click, offline, in Chrome, Edge or Safari; it has play, a strip of the film to jump and mark time on, buttons for the shots and captions for the planned voice-over. For the captions, write `docs/vo.json`: `[[from, to, "words"], ...]`.
 
-Send the file and say, briefly: what the idea is, which choices were yours, what is not in it yet (voice-over), what you could not judge (sound by ear). Then stop.
+Send the file and say, briefly: that they can click anything in it to change it, and drag a box on empty space for the background, what the idea is, which choices were yours, what is not in it yet (voice-over), what you could not judge (sound by ear). Then stop.
 
 If they want changes: change, scan, pack, and say which seconds are new.
+
+### Changes from the preview
+
+A click on the paused picture picks a thing, a drag on empty ground marks an area, a drag along the strip marks a stretch of time. Bigger, smaller, moved, other words and removed show at once; anything else is written down for you. The first pause lights up everything that can be picked, with its name. A change to the look of the whole film is a conversation, not a click: talk it through first. **Send to Claude** brings it here as a message; opened as a plain file, the page copies the message instead, with the JSON to save as `work/asked.json`.
+
+1. `TL change`. What was done by hand goes into `film.json` as `"edits"` and is drawn by the kit in every still, preview and final. The rest is listed for you. The preview they looked at is kept as `work/before.html`.
+2. Make each one on the list. Look at the frame first (`TL frames`), change only that thing in that shot (or everywhere, where it says so), then look again. A number they could not have meant exactly ("slower") is your judgement.
+3. `TL scan`, `TL change --done 2 3`, `TL pack`. The new preview marks what changed, plays only those seconds and lays the version before beside it.
+
+Edits belong to a thing's name and its seconds: when you rename the thing, move the shot or rework it, build the edit into the code and take its entry out of `"edits"`. For a preview that goes to somebody else, `TL pack <file> --clean` leaves the list of changes out.
 
 ## Final
 

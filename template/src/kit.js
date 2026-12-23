@@ -37,6 +37,37 @@ const circ = (x, y, r) => { c.beginPath(); c.arc(x, y, Math.max(0, r), 0, TAU); 
 const rect = (x, y, w, h, r = 0) => { c.beginPath(); c.roundRect(x, y, Math.max(0, w), Math.max(0, h), Math.max(0, Math.min(r, w / 2, h / 2))); };
 const path = (p, close) => { c.beginPath(); p.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); if (close) c.closePath(); };
 
+// ---- things a person can point at --------------------------------------------------------------------------------------
+// thing('Bottle', x, y, f, s, r) draws f standing at x, y, exactly as at() does, and gives it a name. In the preview a person
+// can click it, say what should change, drag it or resize it. Name what a person would point at, in their language, and use
+// one name for one thing in the whole film. Lines of type(), footage and pictures that stand outside a thing have a name
+// already. What a person changed by hand is in film.json under "edits" and is applied here, so the final shows it too.
+const EDITS = FILM.edits ||= [];   // { key, t: [from, to] or null, in, out: seconds to ease, x, y, s, hide, text, grow }
+let _now = 0, _seen = null, _pick = null;
+const thing = (name, x, y, f, s = 1, r = 0, sy = s) => { named('thing:' + name, x, y, () => at(x, y, f, s, r, sy)); };
+const editOf = (key) => { let r = null; for (const e of EDITS) { const part = e.grow && key !== e.key && key.length > 5 && e.key.startsWith(key); if (key !== e.key && !part) continue; let k = 1;
+  if (e.t) { const [a, b] = e.t; if (_now < a - 1e-6 || _now >= b - 1e-6) continue; k = Math.min(e.in ? E.s(rp(_now, a, a + e.in)) : 1, e.out ? 1 - E.s(rp(_now, b - e.out, b)) : 1); }
+  r ||= { x: 0, y: 0, s: 1, a: 1, text: null }; r.x += (e.x || 0) * k; r.y += (e.y || 0) * k; r.s *= 1 + ((e.s || 1) - 1) * k; if (e.hide) r.a *= 1 - k;
+  if (e.text != null) { const L = [...e.text]; r.text = part ? L.slice(0, Math.round(L.length * (key.length - 5) / (e.key.length - 5))).join('') : e.text; } } return r; };
+function named(key, x, y, f) { if (_seen) _seen.add(key); const e = EDITS.length ? editOf(key) : null; if (e && e.a <= 0) return;
+  const go = !e ? f : () => { const T = c.getTransform(), k = DRY ? 1 : PX, D = T.a * T.d - T.b * T.c || 1, dx = (T.d * e.x - T.c * e.y) * k / D, dy = (T.a * e.y - T.b * e.x) * k / D;   // moved as seen on screen, whatever it stands in
+    c.save(); c.translate(x + dx, y + dy); c.scale(e.s, e.s); c.translate(-x, -y); if (e.a < 1) c.globalAlpha *= e.a; try { f(e); } finally { c.restore(); } };
+  if (DRY || !_pick || _strip || c.canvas !== _pick.at) return go();
+  // pointing: the thing is drawn on a sheet of its own, so its exact outline is known, then laid where it belongs
+  const K = _pick, c0 = c, at0 = K.at, d = K.d, V = K.sheets[d] ||= Object.assign(document.createElement('canvas'), { width: K.w, height: K.h }), g = V.getContext('2d', { willReadFrequently: true }), T = c.getTransform();
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, K.w, K.h); for (const q of ['fillStyle', 'strokeStyle', 'lineWidth', 'lineCap', 'lineJoin', 'font', 'textAlign', 'textBaseline', 'globalAlpha', 'filter']) g[q] = c[q]; g.setTransform(T);
+  const o = { key, d, x: (T.a * x + T.c * y + T.e) / PX + (e ? e.x : 0), y: (T.b * x + T.d * y + T.f) / PX + (e ? e.y : 0) }, n = K.L.push(o) - 1; c = g; K.at = V; K.d = d + 1; try { go(); } finally { c = c0; K.at = at0; K.d = d; g.restore(); }
+  const A = g.getImageData(0, 0, K.w, K.h).data, m = o.m = new Uint8Array(K.w * K.h); let x0 = K.w, y0 = K.h, x1 = -1, y1 = -1; for (let i = 0; i < m.length; i++) if (A[i * 4 + 3] > 40) { m[i] = 1; const u = i % K.w, v = (i - u) / K.w; if (u < x0) x0 = u; if (u > x1) x1 = u; if (v < y0) y0 = v; if (v > y1) y1 = v; }
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.filter = 'none'; c.drawImage(V, 0, 0); c.restore();
+  if (x1 < 0) { K.L.length = n; return; } o.box = [x0, y0, x1 + 1, y1 + 1].map((v) => v / PX);
+  if (!d) { const B = c.getImageData(0, 0, K.w, K.h).data; o.dots = []; const all = []; for (let i = 0; i < m.length; i++) if (m[i]) all.push(i); for (let i = 0; i < 40; i++) { const j = all[Math.floor((i + .5) * all.length / 40)]; o.dots.push([j, B[j * 4], B[j * 4 + 1], B[j * 4 + 2]]); } } }
+// things(t) -> what can be pointed at, back to front: { key, d: how deep inside another thing, x, y: where it stands, box: [x0, y0, x1, y1], hit(x, y) }
+function things(t, w = 480) { const c0 = c, px0 = PX, v = document.createElement('canvas'), h = Math.round(w * H / W), L = []; v.width = w; v.height = h; const g = v.getContext('2d', { willReadFrequently: true });
+  c = g; PX = w / W; _pick = { at: v, d: 0, w, h, L, sheets: [] }; _now = cl(t, 0, DUR - 1e-4); try { c.setTransform(PX, 0, 0, PX, 0, 0); c.save(); draw(_now); c.restore(); } finally { c = c0; PX = px0; _pick = null; TEXT.length = 0; }
+  const Z = g.getImageData(0, 0, w, h).data; let hidden = false;   // a thing painted over since is not there to be clicked
+  return L.filter((o) => { if (!o.d) hidden = o.dots.filter(([j, ...q]) => q.some((u, k) => Math.abs(u - Z[j * 4 + k]) > 30)).length > 36; return !hidden && o.box; }).map((o) => ({ ...o, hit: (x, y, r = 2) => { const u = Math.floor(x * w / W), q = Math.floor(y * w / W); for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) if (u + a >= 0 && u + a < w && q + b >= 0 && q + b < h && o.m[(q + b) * w + u + a]) return true; return false; } })); }
+const seen = (t) => { _seen = new Set(); try { wants(t); return _seen; } finally { _seen = null; } };   // the names on screen at t, without drawing
+
 // ---- depth: a camera, points in space, flat panels seen in perspective -------------------------------------------------
 // Space uses film units: x right, y down, z away from the viewer. With cam() unturned, a point at z = 0 lands exactly on
 // its own x, y, so a flat film and a spatial one share coordinates. yaw turns the view sideways, pitch up and down
@@ -98,7 +129,8 @@ function lay(s, font, weight, track) { const k = [s, font, weight, track].join('
   L.forEach((ch, i) => { const w = _mc.measureText(ch).width, x = _mc.measureText(pre + ch).width - w + i * track * 100; if (ch === ' ') word++; g.push({ ch, i, n: L.length, word, x, w }); pre += ch; }); const z = g[g.length - 1] || { x: 0, w: 0 }; return _lay[k] = { g, w: z.x + z.w }; }
 const fontOf = (o) => [o.font || (FILM.fonts && FILM.fonts[0] ? FILM.fonts[0].name : 'system-ui'), o.weight || 700, o.track ?? -.03];
 const textW = (s, size, o = {}) => lay(s, ...fontOf(o)).w * size / 100;
-function type(s, x, y, size, o = {}) { const [f, wt, tr] = fontOf(o), L = lay(s, f, wt, tr), k = size / 100, w = L.w * k, x0 = o.align === 'c' ? x - w / 2 : o.align === 'r' ? x - w : x; let shown = 0, all = 0;
+function type(s, x, y, size, o = {}) { let r; named('text:' + s, x, y, (e) => { r = _type(e && e.text !== null ? e.text : s, x, y, size, o); }); if (r) return r; const w = textW(s, size, o), x0 = o.align === 'c' ? x - w / 2 : o.align === 'r' ? x - w : x; return { x0, x1: x0 + w, w }; }
+function _type(s, x, y, size, o) { const [f, wt, tr] = fontOf(o), L = lay(s, f, wt, tr), k = size / 100, w = L.w * k, x0 = o.align === 'c' ? x - w / 2 : o.align === 'r' ? x - w : x; let shown = 0, all = 0;
   c.save(); c.font = `${wt} ${size}px ${face(f)}`; c.textBaseline = 'alphabetic'; c.textAlign = 'left';
   for (const q of L.g) { if (q.ch === ' ') continue; all++; const m = o.fn ? o.fn({ ...q, x: x0 + q.x * k, w: q.w * k }) : {}; if (!m) continue; const a = m.a ?? 1; if (a <= 0) continue; if (a > .95 && Math.hypot(m.x || 0, m.y || 0) < size * .1) shown++;
     const cx = x0 + (q.x + q.w / 2) * k, cy = y - size * .36; c.save(); c.globalAlpha *= a; c.fillStyle = m.color || o.color || '#FFFFFF'; c.translate(cx + (m.x || 0), cy + (m.y || 0)); if (m.r) c.rotate(m.r); c.scale((m.s ?? 1) * (m.sx ?? 1), (m.s ?? 1) * (m.sy ?? 1)); c.fillText(q.ch, -q.w * k / 2, size * .36); c.restore(); }
@@ -109,7 +141,8 @@ function type(s, x, y, size, o = {}) { const [f, wt, tr] = fontOf(o), L = lay(s,
 // A picture drawn much smaller than its file is smoothed by some browser pages and not by others, so its sharpness flickers
 // in the final. art() makes one good copy per size, in software, and draws that.
 const IM = {}, _art = new Map();
-function art(im, x, y, w, h) { if (DRY || !im) return; const L = [Math.max(1, Math.ceil(w * PX)), Math.max(1, Math.ceil(h * PX))]; let m = _art.get(im); if (!m) _art.set(im, m = {}); const k = L.join('x');
+function art(im, x, y, w, h) { const n = Object.keys(IM).find((k) => IM[k] === im); if (n) named('image:' + n, x + w / 2, y + h / 2, () => _draw(im, x, y, w, h)); else _draw(im, x, y, w, h); }
+function _draw(im, x, y, w, h) { if (DRY || !im) return; const L = [Math.max(1, Math.ceil(w * PX)), Math.max(1, Math.ceil(h * PX))]; let m = _art.get(im); if (!m) _art.set(im, m = {}); const k = L.join('x');
   if (!m[k]) { const v = document.createElement('canvas'); [v.width, v.height] = L; const g = v.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, ...L); m[k] = v; } c.drawImage(m[k], x, y, w, h); }
 
 // ---- footage ----------------------------------------------------------------------------------------------------------
@@ -151,7 +184,8 @@ function glStart() { gc = document.createElement('canvas'); gc.width = Math.roun
 const v3 = (h) => hex(h).map((v) => v / 255);
 // foot(clip, frame, x, y, w, h, o): o = { cut: use the mask, src: [x,y,w,h] part of the picture (0..1), flip, sat, gain, con, wb: [r,g,b],
 //   duo: [dark, light], duoK, ol: outline width, olc: its colour, k: strength of look() in look.js, a: [4 numbers], b: [4 numbers] for it, t }
-function foot(name, i, x, y, w, h, o = {}) { const C = CL[name]; if (!C) throw Error('no clip called ' + name); i = cl(Math.floor(i), 0, C.n - 1); if (w <= 0 || h <= 0) return;
+function foot(name, i, x, y, w, h, o = {}) { named('clip:' + name, x + w / 2, y + h / 2, () => _foot(name, i, x, y, w, h, o)); }
+function _foot(name, i, x, y, w, h, o) { const C = CL[name]; if (!C) throw Error('no clip called ' + name); i = cl(Math.floor(i), 0, C.n - 1); if (w <= 0 || h <= 0) return;
   // only the part inside the frame is filtered, at the size it is really shown
   const T = c.getTransform(), S = DRY ? 1 : PX, z = Math.hypot(T.a, T.b); let a0 = 0, b0 = 0, a1 = 1, b1 = 1;
   if (!_strip && !T.b && !T.c && T.a > 0 && T.d > 0) { a0 = cl((-T.e / T.a - x) / w); a1 = cl(((W * S - T.e) / T.a - x) / w); b0 = cl((-T.f / T.d - y) / h); b1 = cl(((H * S - T.f) / T.d - y) / h); if (a1 <= a0 || b1 <= b0) return; }
@@ -169,9 +203,9 @@ const footStand = (n, i, x, y, w, o = {}) => { const C = CL[n], h = w * C.h / C.
 
 // ---- running it ---------------------------------------------------------------------------------------------------------
 const _dry = document.createElement('canvas').getContext('2d'); _dry.canvas.width = _dry.canvas.height = 2;
-function wants(t) { const c0 = c; c = _dry; DRY = true; want = new Map(); try { c.save(); draw(cl(t, 0, DUR - 1e-4)); c.restore(); } finally { DRY = false; c = c0; TEXT.length = 0; } return want; }  // Map clip -> Set of frames
+function wants(t) { const c0 = c; c = _dry; DRY = true; want = new Map(); _now = cl(t, 0, DUR - 1e-4); try { c.save(); draw(_now); c.restore(); } finally { DRY = false; c = c0; TEXT.length = 0; } return want; }  // Map clip -> Set of frames
 async function prep(t) { const m = wants(t), L = []; for (const [n, s] of m) for (const i of s) L.push(CL[n].load(i).p); await Promise.all(L); for (const n in CL) { const s = m.get(n); if (!s) { if (CL[n].k.size > 8) CL[n].trim(new Set()); } else if (CL[n].k.size > s.size + 8) CL[n].trim(s); } }
-let _main; function paint(t) { c = _main; missed = []; TEXT.length = 0; c.setTransform(PX, 0, 0, PX, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.fillStyle = '#000000'; c.fillRect(0, 0, W, H); c.save(); draw(cl(t, 0, DUR - 1e-4)); c.restore(); if (gl && gl.isContextLost()) throw Error('the graphics context was lost'); }
+let _main; function paint(t) { c = _main; missed = []; TEXT.length = 0; c.setTransform(PX, 0, 0, PX, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.fillStyle = '#000000'; c.fillRect(0, 0, W, H); c.save(); _now = cl(t, 0, DUR - 1e-4); draw(_now); c.restore(); if (gl && gl.isContextLost()) throw Error('the graphics context was lost'); }
 async function kitStart(canvas, { man, asset, frame }) { _main = canvas.getContext('2d'); PX = canvas.width / W; _src = frame; c = _main;
   await Promise.all([...(FILM.fonts || []).map(async (f) => { const x = new FontFace(f.name, `url("${asset(f.file)}")`, { weight: f.weight || '400' }); await x.load(); document.fonts.add(x); }),
     ...Object.entries(FILM.images || {}).map(async ([n, f]) => { const im = new Image(); im.src = asset(f); await im.decode(); IM[n] = im; })]);

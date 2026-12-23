@@ -12,6 +12,7 @@ The kit (`src/kit.js`, read it once, it is short):
 
 - time: `rp(t,a,b)` 0-1, `E.*` easing, `spr` spring, `ring` wobble after a hit, `keys`, `onBeat(n)`, `pulse(t)`;
 - points: `smooth`, `part` (draw a line up to a fraction), `along` (point and angle on a path), `outline` (SVG path to points), `even`, `morph`;
+- things: `thing(name, x, y, f, scale, turn)` draws like `at` and gives the thing a name, so a person can click it in the preview, move it, resize it and say what should change. Name every object, panel and drawn headline they could want to point at, in their language, one name for one thing through the whole film; put `x, y` where it stands (the foot of a bottle), since it grows from there. `type`, `foot` and `art` have a name by themselves;
 - drawing: `at`, `inside` (clip), `fade`, `fill`, `rect`, `circ`, `path`, `art` (use it for every picture drawn smaller than its file);
 - depth: `cam` (a camera: position, yaw, pitch, field of view), `proj` (a point in space to the screen, with its scale and depth), `turn` (rotate a point), `plane` (draw anything as a flat panel in space, in true perspective);
 - type: `type(text, x, y, size, {align, color, fn})`; `fn` moves each letter;

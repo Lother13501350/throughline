@@ -171,17 +171,41 @@ test('the preview plays in the app itself, and in the browser when the app canno
   let shown = 0
   const opened: string[][] = []
   let fails = false
-  let large = false
+  let hasServer = true
   let served = 0
+  const sent: string[] = []
+  on('prompt.submit', (_, e) => {
+    sent.push(e.text)
+    return { text: e.text }
+  })
+  // The person sends what they pointed at while the page is open.
+  let point = () => {}
+  let taken = () => {}
+  let visit = () => {}
+  let seen = () => {}
+  const visited = new Promise<void>((resolve) => { visit = resolve })
+  const isOpen = new Promise<void>((resolve) => { seen = resolve })
+  const fronted: unknown[] = []
+  const pointed = new Promise<void>((resolve) => { point = resolve })
+  const handedOver = new Promise<void>((resolve) => { taken = resolve })
   on('process.spawn', async function* () {
+    if (!hasServer) return { value: { code: 1, signal: null } } as never
     served++
     yield { stream: 'stdout', text: 'http://127.0.0.1:5123/App_' }
     yield { stream: 'stdout', text: 'preview.html\n' }
+    await visited
+    yield { stream: 'stdout', text: 'pages 1\n' }
+    seen()
+    await pointed
+    yield { stream: 'stdout', text: 'ask "Change this:\\n1. Bot' }
+    yield { stream: 'stdout', text: 'tle: bigger"\n' }
+    taken()
     return { value: { code: 0, signal: null } } as never
   })
   on('clock.now', () => ({ value: 1000 }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('tool.call', () => ({ result: {} }))
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
   on('turn.complete', (_, e) => ({ text: e.answer }))
   on('session.info', () => ({ value: { platform: 'macos', transcriptPath: '/t.jsonl' } as never }))
   on('fs.exists', () => ({ value: true }))
@@ -194,8 +218,9 @@ test('the preview plays in the app itself, and in the browser when the app canno
   })
   on('mcp.call', (_, e) => {
     if (e.tool === 'show_pane') shown++
+    else if (e.tool === 'tabs_select') fronted.push(e)
     else inApp.push(e)
-    return { value: { content: [], isError: fails || (large && JSON.stringify(e).includes('file:')) } }
+    return { value: { content: [{ type: 'text', text: '{ "tabId": "tab-7" }' }], isError: fails } }
   })
   const folder = '/work/my app/film #1'
   await $.session.start({ cwd: '/work/my app', surface: 'desktop', isInteractive: true })
@@ -203,9 +228,9 @@ test('the preview plays in the app itself, and in the browser when the app canno
   await $.tool.call({ tool: 'Bash', command: 'node /s/tools/tl.mjs pack' })
   await $.turn.complete({ turnId: 't1', reason: 'answer', answer: '', durationMs: 1, isAborted: false })
 
-  // It opens by itself once it is ready, and again from the button.
+  // It opens by itself once it is ready, and again from the button, from one local server.
   expect(inApp).toHaveLength(1)
-  expect(JSON.stringify(inApp)).toContain('file:///work/my%20app/film%20%231/delivery/App_preview.html')
+  expect(JSON.stringify(inApp)).toContain('http://127.0.0.1:5123/App_preview.html')
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'open-preview' })
   // The picture itself is a play button, in the row and in the panel.
@@ -216,23 +241,35 @@ test('the preview plays in the app itself, and in the browser when the app canno
   expect(inApp).toHaveLength(4)
   expect(shown).toBe(4)
   expect(opened).toHaveLength(0)
+  // While its page is open, the same tab comes to the front instead of a second one.
+  visit()
+  await isOpen
+  await ui.press({ key: 'open-preview' })
+  expect(inApp).toHaveLength(4)
+  expect(JSON.stringify(fronted)).toContain('tab-7')
   fails = true
   await ui.press({ key: 'open-preview' })
   expect(opened.at(-1)?.at(-1)).toBe(`${folder}/delivery/App_preview.html`)
   await ui.unmount()
 
-  // A file too large for the app's browser comes from a local server.
+  // What the person points at in the page goes to Claude as their message, and the row is back at work.
+  expect(served).toBe(1)
+  point()
+  await handedOver
+  expect(sent).toEqual(['Change this:\n1. Bottle: bigger'])
+  await $.turn.start({ text: sent[0] ?? '', turnId: 't2' })
+  const working = await $.ui.mount({ ...BAND, props: { ...BAND.props, isWorking: true }, surface: 'desktop' })
+  expect(await working.find({ key: 'stop' })).toBeDefined()
+  await working.unmount()
+  await $.turn.complete({ turnId: 't2', reason: 'answer', answer: '', durationMs: 1, isAborted: false })
+
+  // Without a local server the page is opened from its file.
   fails = false
-  large = true
-  const files = opened.length
+  hasServer = false
   const again = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  served = 0
   await again.press({ key: 'open-preview' })
   await again.unmount()
-  expect(served).toBe(1)
-  expect(JSON.stringify(inApp.at(-1))).toContain('http://127.0.0.1:5123/App_preview.html')
-  expect(opened).toHaveLength(files)
-  large = false
+  expect(JSON.stringify(inApp.at(-1))).toContain('file:///work/my%20app/film%20%231/delivery/App_preview.html')
 
   // A change that is not packed yet leaves the old preview where it is; the new one opens.
   fails = false
