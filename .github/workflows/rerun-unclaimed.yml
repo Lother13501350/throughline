@@ -1,0 +1,47 @@
+name: Rerun unclaimed jobs
+
+# GitHub cancels a job that no machine picked up within 15 minutes, which happens to macOS jobs when its Macs are busy.
+# Such a job ran no test, so it says nothing about the code. This runs it again, three times at most.
+# A run with any job that did start and did not pass is left alone: a real failure stays red.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  rerun:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 4
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Rerun when every red job was never picked up
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          WORKFLOW: ${{ github.event.workflow_run.workflow_id }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          EVENT: ${{ github.event.workflow_run.event }}
+        run: |
+          set -euo pipefail
+          red=$(gh api --paginate "repos/$REPO/actions/runs/$RUN/attempts/$ATTEMPT/jobs?per_page=100" \
+            --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | "\(.id) \(.steps | length) \(.name)"')
+          [ -n "$red" ] || { echo "No red job."; exit 0; }
+          while read -r id steps name; do
+            why=$(gh api "repos/$REPO/check-runs/$id/annotations" --jq '.[].message')
+            if [ "$steps" != 0 ] || [[ "$why" != *"not acquired by Runner"* ]]; then
+              echo "$name is red for its own reasons. Nothing to rerun."; exit 0
+            fi
+            echo "$name was never picked up."
+          done <<< "$red"
+          # an old run shares its concurrency group with the newer one and would cancel it
+          newest=$(gh api --method GET "repos/$REPO/actions/workflows/$WORKFLOW/runs" -f branch="$BRANCH" -f event="$EVENT" -F per_page=1 --jq '.workflow_runs[0].id')
+          [ "$newest" = "$RUN" ] || { echo "A newer run has taken over."; exit 0; }
+          gh api --method POST "repos/$REPO/actions/runs/$RUN/rerun-failed-jobs" > /dev/null
+          echo "Asked for attempt $((ATTEMPT + 1))."

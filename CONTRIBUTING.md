@@ -23,7 +23,8 @@ To try your copy in Claude Code, link it as a skill: `ln -sfn "$PWD" ~/.claude/s
 4. Open a pull request. Its title becomes the commit message on `main`, so write it as a
    [Conventional Commit](https://www.conventionalcommits.org): `fix(clips): keep the mask apart from the colour`.
 
-`main` only takes pull requests whose checks pass.
+`main` only takes pull requests whose checks pass. A macOS check that no machine picked up is run again by
+itself, three times at most; one that ran and failed is not.
 
 ## Rules
 
