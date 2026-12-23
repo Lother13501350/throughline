@@ -28,6 +28,6 @@ export type Run = {
 
 declare module 'claude-code' {
   interface PluginState {
-    throughline: { run: Run; busy: boolean }
+    'motiarc-throughline': { run: Run; busy: boolean }
   }
 }

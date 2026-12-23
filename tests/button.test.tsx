@@ -3,13 +3,13 @@ import { expect, test } from 'claude-code/testing'
 import { startsFilm, stepOfCommand } from '../hooks/register'
 
 const BAND = {
-  plugin: 'throughline',
+  plugin: 'motiarc-throughline',
   component: 'AbovePrompt',
   props: { hasSurvey: false, isCollapsed: false, isWorking: true, maxRows: 10, bodyColumns: 80, scroll: { offset: 0, bodyRows: 10 }, view: {} },
 } as const
 
 const PANEL = {
-  plugin: 'throughline',
+  plugin: 'motiarc-throughline',
   component: 'Pane',
   requestId: 'film',
   props: { title: 'Throughline', isFocused: false, bodyColumns: 34, placement: 'dock', scroll: { offset: 0, bodyRows: 30 }, view: {} },

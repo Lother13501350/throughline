@@ -1,11 +1,16 @@
 {
-  "name": "throughline",
-  "version": "0.3.0",
+  "name": "motiarc-throughline",
+  "displayName": "Throughline by Motiarc",
+  "version": "0.4.0",
   "description": "Brand and product films made from scratch, with a button above the prompt that makes one for the project you are in.",
   "author": { "name": "Lother13501350" },
   "homepage": "https://github.com/Lother13501350/throughline",
   "repository": "https://github.com/Lother13501350/throughline",
   "license": "MIT",
+  "icon": "./.claude-plugin/icon.png",
+  "documentationUrl": "https://github.com/Lother13501350/throughline#quick-start",
+  "supportUrl": "https://github.com/Lother13501350/throughline/issues",
+  "privacyPolicyUrl": "https://github.com/Lother13501350/throughline#what-it-runs-downloads-and-sends",
   "keywords": ["video", "motion design", "brand film", "product film", "launch video"],
   "types": "./types/index.d.ts",
   "userConfig": {

@@ -39,6 +39,9 @@ You need [Node](https://nodejs.org) 20.9 or later, [Python](https://www.python.o
 Answer `y` to add the marketplace, then choose a scope. In the desktop app, where `/plugin` does not run, click **+**
 next to the prompt box, then **Plugins**, **Add marketplace** with `Lother13501350/throughline`, then **Add plugin**.
 
+It shows up as **Throughline by Motiarc**. If you search the plugin list for "throughline" instead, you may find another
+author's plugin of that name, which writes design documents for code and has nothing to do with this one.
+
 **2. Press the button.** Open Claude Code in your project. Above the prompt box is a row with a **Make** button. Press
 it, and Claude reads the project (its README, interface, copy and logo files), checks the computer and installs what
 the tools need, then works through the steps. The row shows the step it has reached and has a **Stop** button; in the
@@ -172,6 +175,20 @@ any renderer that opens a page and takes pictures can render a Throughline film.
 
 A 90-second final takes from 20 minutes to a few hours on a laptop, mostly depending on motion blur and footage, and
 needs about 5 GB of free disk while it is made.
+
+## What it runs, downloads and sends
+
+Everything runs on your computer, with your own Claude Code. The plugin has no server and no account, and sends nothing
+to its author: no usage figures, no film, no project files.
+
+| When | What it does |
+|---|---|
+| Claude Code is open | The button's code sees the shell commands and file edits Claude makes, only to tell which step the film has reached. It keeps that in Claude Code's own state for the session. |
+| You press **Make** | It puts a written request in the prompt box and sends it to Claude, as if you had typed it. |
+| `tl setup`, once | Installs `playwright-core` and `sharp` from npm into the skill folder, and `numpy`, `scipy`, `opencv-python-headless`, `soundfile`, `certifi` and, where needed, `onnxruntime` from PyPI into `~/.throughline`. If there is no Chrome or Edge, downloads a headless Chromium from Playwright. |
+| First cut-out without macOS Vision | Downloads the two [models](#third-party-models) from GitHub into `~/.throughline`. |
+| Research, footage and music | Claude reads the product's website and downloads material from the sources it chooses, such as Pexels and Mixkit. `tl posters` fetches thumbnails from Pexels. Every source is written into the film's `docs/`. |
+| Preview and render | A local web server on `127.0.0.1` and a headless browser read the film folder. A finished preview loads nothing from the network. |
 
 ## Limits
 

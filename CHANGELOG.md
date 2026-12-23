@@ -5,6 +5,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-23
+
+### Changed
+
+- The plugin names itself `motiarc-throughline` and shows as **Throughline by Motiarc**, because another author's plugin
+  already has the name `throughline` in Claude's plugin directory. The install command, installed copies and their
+  settings, the skill, the `tl` commands and the repository keep their names.
+
+### Added
+
+- An icon and the links Claude's plugin directory shows with a plugin.
+- What the plugin runs, downloads and sends, in the README.
+
 ## [0.3.0] - 2026-12-22
 
 ### Added
@@ -58,7 +71,8 @@ The first release.
 - Cut-outs with macOS Vision, or with open models on any system.
 - `tl selftest`: a four-second film made with every tool.
 
-[Unreleased]: https://github.com/Lother13501350/throughline/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Lother13501350/throughline/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/Lother13501350/throughline/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Lother13501350/throughline/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Lother13501350/throughline/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Lother13501350/throughline/releases/tag/v0.1.0

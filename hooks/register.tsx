@@ -9,9 +9,9 @@ import type { Frame, Run } from '../types'
 import { INK, LINE, MUTED, NIGHT, ORANGE, ORANGE_LIT, PANEL_ICON, PLAY, REC, clock, code, emptyFrame, mark, ruler, rulerText } from './look'
 
 const IDLE: Run = { phase: 'idle', step: 0, since: 0, conceptWrites: 0 }
-const run = atom({ plugin: 'throughline', key: 'run' } as const, IDLE)
+const run = atom({ plugin: 'motiarc-throughline', key: 'run' } as const, IDLE)
 // Whether a turn of the main conversation is running: the panel is not told, the row is.
-const busy = atom({ plugin: 'throughline', key: 'busy' } as const, false)
+const busy = atom({ plugin: 'motiarc-throughline', key: 'busy' } as const, false)
 const PANEL = 'film'
 
 const WORDS = {

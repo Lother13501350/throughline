@@ -29,6 +29,8 @@
 
 問要不要加入 marketplace 時回答 `y`，再選安裝範圍。桌面 App 不能用 `/plugin`：點輸入框旁的 **+**，選 **Plugins**、**Add marketplace**，填 `Lother13501350/throughline`，再按 **Add plugin**。
 
+它在清單上顯示為 **Throughline by Motiarc**。如果直接在外掛清單搜尋「throughline」，可能會找到別的作者做的同名外掛，那個是用來寫程式設計文件的，跟這個沒有關係。
+
 **2. 按下按鈕。** 在你的專案裡打開 Claude Code，輸入框上方會有一排，右邊是 **Make** 按鈕（中文版是「製作」）。按下去，Claude 會先讀專案本身（README、介面、文案、logo 檔），檢查電腦並裝好工具需要的東西，再一步步做下去。那一排會顯示目前做到第幾步，也有 **停下來** 的按鈕；在桌面 App 和 VS Code 裡，製作期間會有紅點持續閃爍。做到 HTML 預覽時會停下來：那一排會出現 **打開預覽**，看過沒問題再按 **做正式版**。在桌面 App 裡，預覽做好就會自動在對話右側打開，按縮圖也能再打開；其他地方按 **打開預覽**，會用瀏覽器打開。要修改就直接在輸入框說。
 
 在桌面 App 的全新空白對話裡，影片會從你的第一句話開始做：先按 **Make**，再隨便傳一句，或直接說你想要什麼樣的影片（例如「30 秒，給老師看的」）。
@@ -130,6 +132,19 @@ node ~/.claude/skills/throughline/tools/tl.mjs selftest
 | Windows | CI 測試，還沒實際做過影片 |
 
 90 秒的正式版在筆電上需要 20 分鐘到幾小時，主要看動態模糊和素材量，製作期間需要約 5 GB 空間。
+
+## 會執行、下載和傳送什麼
+
+全部在你的電腦上執行，用的是你自己的 Claude Code。外掛沒有伺服器，也不用註冊，不會傳任何東西給作者：沒有使用統計，不傳影片，也不傳專案檔案。
+
+| 什麼時候 | 做什麼 |
+|---|---|
+| Claude Code 開著時 | 按鈕的程式會看 Claude 執行的指令和改的檔案，只用來判斷影片做到第幾步，記在 Claude Code 這次對話自己的狀態裡。 |
+| 按下 **Make** | 把一段寫好的要求放進輸入框送給 Claude，和你自己打字一樣。 |
+| `tl setup`，只跑一次 | 從 npm 把 `playwright-core`、`sharp` 裝進技能資料夾；從 PyPI 把 `numpy`、`scipy`、`opencv-python-headless`、`soundfile`、`certifi`，需要時加上 `onnxruntime`，裝進 `~/.throughline`。找不到 Chrome 或 Edge 時，從 Playwright 下載無介面的 Chromium。 |
+| 沒有 macOS Vision 時第一次去背 | 從 GitHub 把兩個[模型](#第三方模型)下載到 `~/.throughline`。 |
+| 研究、素材和音樂 | Claude 會讀產品的網站，並從它選的來源下載素材，例如 Pexels 和 Mixkit。`tl posters` 會從 Pexels 抓縮圖。每個來源都寫進影片的 `docs/`。 |
+| 預覽和算圖 | 用本機 `127.0.0.1` 的網頁伺服器和無介面瀏覽器讀影片資料夾。做好的預覽不會從網路載入任何東西。 |
 
 ## 限制
 

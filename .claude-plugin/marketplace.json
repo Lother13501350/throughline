@@ -7,6 +7,7 @@
   "plugins": [
     {
       "name": "throughline",
+      "displayName": "Throughline by Motiarc",
       "source": "./",
       "description": "Brand and product films made from scratch, with a button above the prompt that makes one for the project you are in."
     }
