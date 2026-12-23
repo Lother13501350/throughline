@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-23
+
 ### Added
 
 - Point at the preview to change the film. Click a thing on the paused picture to move it, resize it, retype its words,
@@ -101,7 +103,8 @@ The first release.
 - Cut-outs with macOS Vision, or with open models on any system.
 - `tl selftest`: a four-second film made with every tool.
 
-[Unreleased]: https://github.com/Lother13501350/throughline/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/Lother13501350/throughline/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/Lother13501350/throughline/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Lother13501350/throughline/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Lother13501350/throughline/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Lother13501350/throughline/compare/v0.1.0...v0.2.0
