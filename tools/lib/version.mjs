@@ -13,10 +13,11 @@ export const latest = async () => { try { const v = JSON.parse(await read('main'
 export const changes = async (to) => ((await read('main', 'CHANGELOG.md')) || '').split(/^(?=## \[)/m).filter((s) => { const v = /^## \[(.+?)\]/.exec(s)?.[1]; return v && newer(v, VERSION) && !newer(v, to); }).join('').trim();
 // Updating a plugin puts a new folder in place of the old one. Lines someone added to these two files of the old folder move
 // to ~/.throughline, where no update reaches. What was added is found by comparing with the file as that version shipped.
+// kept.txt remembers what was moved, so a line the person rewords or deletes there later does not come back from the old folder.
 export async function keep(folder, version) { const saved = [];
   for (const name of ['taste.md', 'ledger.md']) { let mine; const lines = (s) => s.split(/\r?\n/), file = `references/${name}`; try { mine = fs.readFileSync(path.join(folder, file), 'utf8'); } catch { continue; }
     if (folder !== SKILL && mine === fs.readFileSync(path.join(SKILL, file), 'utf8')) continue;
     const shipped = await read('v' + version, file); if (shipped === null) continue;
-    const to = path.join(HOME, name), had = fs.existsSync(to) ? fs.readFileSync(to, 'utf8') : '', known = new Set([...lines(shipped), ...lines(had)]), add = lines(mine).filter((l) => l.trim() && !known.has(l)); if (!add.length) continue;
-    fs.mkdirSync(HOME, { recursive: true }); fs.writeFileSync(to, had + (had && !had.endsWith('\n') ? '\n' : '') + add.join('\n') + '\n'); saved.push(`${add.length} line(s) of yours from ${name} are now in ${to}`); }
+    const text = (f) => fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '', to = path.join(HOME, name), done = path.join(HOME, 'kept.txt'), had = text(to), known = new Set([...lines(shipped), ...lines(had), ...lines(text(done))]), add = lines(mine).filter((l) => l.trim() && !known.has(l)); if (!add.length) continue;
+    fs.mkdirSync(HOME, { recursive: true }); fs.writeFileSync(to, had + (had && !had.endsWith('\n') ? '\n' : '') + add.join('\n') + '\n'); fs.appendFileSync(done, add.join('\n') + '\n'); saved.push(`${add.length} line(s) of yours from ${name} are now in ${to}`); }
   return saved; }

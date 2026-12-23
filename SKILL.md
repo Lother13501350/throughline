@@ -64,7 +64,7 @@ Run `TL update` before anything else. It changes nothing in the skill; it says w
 
 Never update without a yes, and never while a film is under way: its kit and page were copied from the version it began with.
 
-`~/.throughline/taste.md` and `~/.throughline/ledger.md` belong to the person and outlast every update; `TL update` names them if they exist. New preferences and new ledger lines go there, never into the skill's own `references/`, which an update replaces. Where the person's taste differs from the skill's, theirs holds.
+The person has a `taste.md` and a `ledger.md` of their own, which outlast every update. `TL update` prints where they are: in `~/.throughline`, or wherever `THROUGHLINE_HOME` points; wherever these pages say `~/.throughline`, use the place it printed. New preferences and new ledger lines go there, never into the skill's own `references/`, which an update replaces. Where the person's taste differs from the skill's, theirs holds.
 
 ## The process
 

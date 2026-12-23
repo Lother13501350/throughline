@@ -77,7 +77,17 @@ it updates only if you say yes, and never in the middle of a film.
 Versions up to 0.4.0 do not look yet, so update those once by hand, then open Claude Code again:
 
 ```sh
+claude plugin marketplace update throughline
 claude plugin update throughline@throughline
+```
+
+Both lines are needed: the first fetches the list of versions, the second installs the newest.
+
+If you only have the desktop app, there may be no `claude` command in your terminal. Send this to Claude in the Code tab
+instead, then open the app again:
+
+```
+Update my throughline plugin: run "$CLAUDE_CODE_EXECPATH" plugin marketplace update throughline, then "$CLAUDE_CODE_EXECPATH" plugin update throughline@throughline
 ```
 
 If you cloned the folder instead: `git -C ~/.claude/skills/throughline pull`, then `setup` as below. If git
@@ -211,7 +221,7 @@ to its author: no usage figures, no film, no project files.
 | You press **Make** | It puts a written request in the prompt box and sends it to Claude, as if you had typed it. |
 | `tl setup`, once | Installs `playwright-core` and `sharp` from npm into the skill folder, and `numpy`, `scipy`, `opencv-python-headless`, `soundfile`, `certifi` and, where needed, `onnxruntime` from PyPI into `~/.throughline`. If there is no Chrome or Edge, downloads a headless Chromium from Playwright. |
 | Before a new film, and in `tl doctor` | Reads this repository's version number and changelog from GitHub. Nothing about you or your project is in the request. `THROUGHLINE_UPDATES=off` stops it. |
-| You say yes to an update | Runs `claude plugin update` (or `git pull` in a cloned folder), then `tl setup`. |
+| You say yes to an update | Runs `claude plugin marketplace update` and `claude plugin update` (or `git pull` in a cloned folder), then `tl setup`. |
 | First cut-out without macOS Vision | Downloads the two [models](#third-party-models) from GitHub into `~/.throughline`. |
 | Research, footage and music | Claude reads the product's website and downloads material from the sources it chooses, such as Pexels and Mixkit. `tl posters` fetches thumbnails from Pexels. Every source is written into the film's `docs/`. |
 | Preview and render | A local web server on `127.0.0.1` and a headless browser read the film folder. A finished preview loads nothing from the network. |

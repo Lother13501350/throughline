@@ -54,7 +54,16 @@
 0.4.0 以前的版本還不會檢查，請先手動更新一次，再重開 Claude Code：
 
 ```sh
+claude plugin marketplace update throughline
 claude plugin update throughline@throughline
+```
+
+兩行都要執行：第一行取得最新的版本清單，第二行才安裝。
+
+只裝了桌面 App 的話，終端機裡可能沒有 `claude` 這個指令。改在 Code 分頁把這句傳給 Claude，更新完再重開 App：
+
+```
+幫我更新 throughline 外掛：先執行 "$CLAUDE_CODE_EXECPATH" plugin marketplace update throughline，再執行 "$CLAUDE_CODE_EXECPATH" plugin update throughline@throughline
 ```
 
 如果是用 clone 的方式安裝：執行 `git -C ~/.claude/skills/throughline pull`，再跑一次下面的 `setup`。如果 git 停在 `tools/package-lock.json`（0.1.0 的 `setup` 會改到它），先執行 `git -C ~/.claude/skills/throughline checkout tools/package-lock.json` 還原，再 pull 一次。
@@ -162,7 +171,7 @@ node ~/.claude/skills/throughline/tools/tl.mjs selftest
 | 按下 **Make** | 把一段寫好的要求放進輸入框送給 Claude，和你自己打字一樣。 |
 | `tl setup`，只跑一次 | 從 npm 把 `playwright-core`、`sharp` 裝進技能資料夾；從 PyPI 把 `numpy`、`scipy`、`opencv-python-headless`、`soundfile`、`certifi`，需要時加上 `onnxruntime`，裝進 `~/.throughline`。找不到 Chrome 或 Edge 時，從 Playwright 下載無介面的 Chromium。 |
 | 每次做新片前，以及執行 `tl doctor` 時 | 從 GitHub 讀這個 repo 的版本號和更新紀錄。請求裡沒有任何關於你或專案的資料。設定 `THROUGHLINE_UPDATES=off` 就不會讀。 |
-| 你同意更新時 | 執行 `claude plugin update`（clone 的資料夾則是 `git pull`），再跑 `tl setup`。 |
+| 你同意更新時 | 執行 `claude plugin marketplace update` 和 `claude plugin update`（clone 的資料夾則是 `git pull`），再跑 `tl setup`。 |
 | 沒有 macOS Vision 時第一次去背 | 從 GitHub 把兩個[模型](#第三方模型)下載到 `~/.throughline`。 |
 | 研究、素材和音樂 | Claude 會讀產品的網站，並從它選的來源下載素材，例如 Pexels 和 Mixkit。`tl posters` 會從 Pexels 抓縮圖。每個來源都寫進影片的 `docs/`。 |
 | 預覽和算圖 | 用本機 `127.0.0.1` 的網頁伺服器和無介面瀏覽器讀影片資料夾。做好的預覽不會從網路載入任何東西。 |
