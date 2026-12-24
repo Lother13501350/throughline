@@ -137,7 +137,7 @@ node ~/.claude/skills/throughline/tools/tl.mjs selftest
 
 直接跟 Claude 說就行，例如「幫這個專案建一個品牌資料夾」「我們的名字唸 MOH-tee-ark」；也可以自己在專案資料夾裡執行 `tl brand`。檔案可以直接丟進品牌的 `logo`、`fonts` 和 `materials` 資料夾。
 
-你說的直接算數。Claude 自己查到的會先等你確認，不會蓋掉你說過的，也不會把你刪掉的加回來。`tl brand undo` 可以復原上一次修改，最多往回二十次。
+你說的直接算數。Claude 自己查到的會先等你確認，不會蓋掉你說過的，也不會把你刪掉的加回來。`tl brand undo` 會復原這個專案的品牌最近一次修改。
 
 專案會記得自己用哪個品牌，幾個專案也可以共用同一個。這個資料夾不在專案裡，所以不會跟著專案傳上 GitHub，只留在你的電腦上。
 

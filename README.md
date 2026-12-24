@@ -176,7 +176,8 @@ yourself in the project's folder. Files can also be dropped straight into the br
 folders.
 
 What you say holds. What Claude finds out by itself waits for you to confirm it, and never replaces what you said or
-brings back what you took out. `tl brand undo` takes back the last change, twenty deep.
+brings back what you took out. `tl brand undo` takes back the last
+change to this project's brand.
 
 A project remembers its brand, and several projects can share one. The folder is not in the project, so it does not get
 into your repository, and it stays on your computer.

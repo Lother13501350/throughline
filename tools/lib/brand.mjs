@@ -56,6 +56,8 @@ export function load(id) {
 const files = (b) => Object.keys(DIRS).flatMap((k) => b[k].filter((x) => x.file).map((x) => `${k}:${x.file}`));
 // what goes into brand.json: known keys in a steady order without the empty ones, then whatever else was in it
 const saved = (b) => { const known = ['v', ...WORDS, 'flow', ...Object.keys(LISTS), 'check', 'gone', 'hidden', 'into'], full = (x) => x !== undefined && x !== '' && x !== false && !(Array.isArray(x) && !x.length); return Object.fromEntries([...known, ...Object.keys(b).filter((k) => !known.includes(k))].filter((k) => full({ ...b, v: FORMAT }[k])).map((k) => [k, k === 'v' ? FORMAT : b[k]])); };
+// files that lie in its folders and do not count, because they were taken out or replaced
+export const aside = (id, b) => b.gone.filter((g) => Object.entries(DIRS).some(([k, dir]) => g.startsWith(`${k}:${dir}/`))).map((g) => g.slice(g.indexOf(':') + 1)).filter((f) => fileThere(id, f));
 export const fileThere = (id, file) => fs.existsSync(path.join(folder(id), file));
 
 // the folder's name: letters and digits of any script, and never a name that Windows keeps for itself
@@ -105,22 +107,30 @@ let copies = []; // files copied into brands by the change that is under way
 // fn(write) says what the files should hold. They are written at the end, all or none, and can be taken back in one step.
 function change(what, fn) {
   return locked(() => { const next = new Map(); copies = []; let out; try { out = fn((file, value) => next.set(file, pretty(value))); } catch (e) { for (const f of copies) fs.rmSync(f, { force: true }); throw e; }
+    // projects.json is shared by every project, so a step back remembers only the folders that it changed
+    const were = projects(), are = next.has(PROJECTS) ? JSON.parse(next.get(PROJECTS)) : were, dirs = Object.fromEntries([...new Set([...Object.keys(were), ...Object.keys(are)])].filter((d) => were[d] !== are[d]).map((d) => [d, [were[d] ?? null, are[d] ?? null]]));
     const changed = [...next].map(([file, after]) => ({ file, before: readText(file), after })).filter((s) => s.before !== s.after); for (const s of changed) store(s.file, s.after);
     if (changed.length) { const rel = (f) => slashes(path.relative(BRANDS, f)); let past = []; try { past = json(UNDO) ?? []; } catch { /* a damaged list of steps back must not stop the work */ }
-      store(UNDO, pretty([...(Array.isArray(past) ? past : []), { what, files: changed.map((s) => ({ file: rel(s.file), before: s.before, after: hash(s.after) })), copies: copies.map(rel) }].slice(-STEPS_BACK))); }
+      store(UNDO, pretty([...(Array.isArray(past) ? past : []), { what, files: changed.filter((s) => s.file !== PROJECTS).map((s) => ({ file: rel(s.file), before: s.before, after: hash(s.after) })), dirs, copies: copies.map(rel) }].slice(-STEPS_BACK))); }
     return out; });
 }
 // one brand: a file that was listed and no longer is stays in its folder, and must not count again by lying there
-const edit = (id, what, fn) => change(what, (write) => { const b = load(id), had = files(b), out = fn(b); settle(b, had); write(fileOf(id), saved(b)); return out; });
-function settle(b, had) { const now = files(b); b.gone = [...new Set([...b.gone, ...had.filter((f) => !now.includes(f))])].filter((f) => !now.includes(f)); }
-export function undo() {
-  return locked(() => { const past = json(UNDO) ?? [], last = past.at(-1), at = (f) => path.join(BRANDS, f); if (!last) stop('There is nothing to take back.');
+const edit = (id, what, fn) => change(what, (write) => { const b = load(id), had = files(b), out = fn(b); settle(id, b, had); write(fileOf(id), saved(b)); return out; });
+function settle(id, b, had) { const now = files(b), listed = new Set(now.map((f) => path.join(folder(id), f.slice(f.indexOf(':') + 1))));
+  // what was copied in and then lost against what the person has must not lie there as if they had dropped it in
+  copies = copies.filter((f) => { if (!f.startsWith(folder(id) + path.sep) || listed.has(f)) return true; fs.rmSync(f, { force: true }); return false; });
+  b.gone = [...new Set([...b.gone, ...had.filter((f) => !now.includes(f))])].filter((f) => !now.includes(f)); }
+// The newest change to this brand or this project; without either, the newest of all.
+export function undo(id, dirs = []) {
+  return locked(() => { const past = json(UNDO) ?? [], at = (f) => path.join(BRANDS, f), n = past.findLastIndex((s) => !id || s.files.some((f) => f.file === `${id}/brand.json`) || dirs.some((d) => d in (s.dirs ?? {}))), last = past[n], P = projects(); if (!last) stop(`There is nothing to take back${id ? ` for ${nameOf(id)}` : ''}.`);
+    for (const [d, [, after]] of Object.entries(last.dirs ?? {})) if ((P[d] ?? null) !== after) stop(`Not taken back: ${d} uses another brand since "${last.what}".`);
     for (const s of last.files) if (hash(readText(at(s.file)) ?? '') !== s.after) stop(`Not taken back: ${at(s.file)} has been changed since "${last.what}".`);
     // nothing is thrown away: what this step had brought in goes to .taken-back
     const away = (rel) => { const to = path.join(TAKEN, String(Date.now()), rel); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.renameSync(at(rel), to); };
     for (const f of last.copies ?? []) if (fs.existsSync(at(f))) away(f); for (const s of last.files) store(at(s.file), s.before);
+    for (const [d, [before]] of Object.entries(last.dirs ?? {})) if (before) P[d] = before; else delete P[d]; if (Object.keys(last.dirs ?? {}).length) store(PROJECTS, pretty(P));
     for (const s of last.files) if (s.before === null && s.file.endsWith('/brand.json')) away(path.dirname(s.file));
-    store(UNDO, pretty(past.slice(0, -1))); return last.what; });
+    store(UNDO, pretty(past.filter((_, i) => i !== n))); return last.what; });
 }
 
 // ── what goes into a brand ──
@@ -176,7 +186,8 @@ function put(id, b, data, base, sure) {
     if (!sure && (b.gone.includes(again) || (has && !waits))) { if (say(b[k]) !== say(v)) kept.push(`${k}: ${has ? say(b[k]) : '(empty)'}   not: ${say(v)}`); continue; }
     b[k] = v; b.check = b.check.filter((x) => x !== k); b.gone = b.gone.filter((g) => g !== again); if (!sure) b.check.push(k); }
   for (const [k, L] of Object.entries(lists)) for (const e of L) { const at = `${k} "${label(e)}"`; if (e.file) e.file = bring(id, k, e.file, base, at);
-    const i = b[k].findIndex((x) => twin[k](x, e)), was = b[k][i], again = mark(k, e);
+    const sameHex = k === 'colours' ? b.colours.findIndex((c) => c.hex === e.hex) : -1, i = sameHex >= 0 ? sameHex : b[k].findIndex((x) => twin[k](x, e)), was = b[k][i], again = mark(k, e);
+    if (k === 'colours' && e.name && b.colours.some((c, j) => j !== i && same(c.name, e.name))) { if (sure) stop(`Another colour is called "${e.name}" already.`); delete e.name; }
     if (sure) { b.gone = b.gone.filter((g) => g !== again); if (was) b[k][i] = { ...bare(was), ...e }; else b[k].push(e); continue; }
     if (b.gone.includes(again)) { kept.push(`${at}: was taken out before, and stays out`); continue; }
     if (!was) { b[k].push({ ...e, check: true }); continue; } if (was.check) { b[k][i] = { ...was, ...e }; continue; }
@@ -210,6 +221,8 @@ export function set(id, address, values, base) {
     // "colours.Main" and "type.Headings" come into being when they are set
     if (i < 0) { if (!['colours', 'type'].includes(k) || /^\d+$/.test(key) || field !== LISTS[k][0]) stop(`There is no ${address}.`); put(id, b, { [k]: [{ [field]: word, [k === 'type' ? 'use' : 'name']: key }] }, base, true); return; }
     const bad = [], e = entry(k, { ...b[k][i], [field]: ['near', 'colours'].includes(field) ? v : word }, address, bad, []); if (bad.length) stop(bad.join('\n')); if (field === 'file') e.file = bring(id, k, word, base, address);
+    // a detail of a guess does not make the guess true; and what was corrected must not be read in again
+    const was = b[k][i], before = mark(k, was), after = mark(k, e); if (was.check && field !== LISTS[k][0]) e.check = true; if (before !== after) b.gone = [...b.gone.filter((g) => g !== after), before];
     b[k][i] = e;
     if (k === 'colours') { if (b.colours.some((c, j) => j !== i && twin.colours(c, e))) stop(`Another colour is ${e.hex} or called "${e.name}" already.`); if (field === 'share' && b.colours.length > 1) { const others = b.colours.filter((c) => c !== e); e.share = Math.min(Math.max(Math.round(e.share), 1), 100 - others.length); const s = shares(others.map((c) => c.share), 100 - e.share); others.forEach((c, j) => { c.share = s[j]; }); } tidyColours(b); } });
 }
@@ -235,6 +248,6 @@ export function merge(a, b) {
   return change(`${nameOf(a)}: merged into ${nameOf(b)}`, (write) => { const A = load(a), B = load(b), had = files(B), P = projects();
     for (const k of [...WORDS, 'flow']) { const mine = B[k].length > 0, waits = A.check.includes(k); if (k === 'name' || !A[k].length || (mine && !(B.check.includes(k) && !waits))) continue; B[k] = A[k]; B.check = B.check.filter((x) => x !== k); if (waits) B.check.push(k); }
     // two sets of colours or typefaces do not add up to one
-    for (const k in LISTS) { if (['colours', 'type'].includes(k) && B[k].length) continue; for (const e of A[k].map((x) => ({ ...x }))) { if (e.file && !fileThere(a, e.file)) { if (k !== 'type') continue; delete e.file; } if (e.file) e.file = bring(b, k, path.join(folder(a), e.file), '.', k); const was = B[k].find((y) => twin[k](y, e)); if (!was) B[k].push(e); else if (!e.check) delete was.check; } }
-    A.hidden = true; A.into = b; settle(B, had); write(fileOf(a), saved(A)); write(fileOf(b), saved(B)); write(PROJECTS, Object.fromEntries(Object.entries(P).map(([dir, id]) => [dir, id === a ? b : id]))); });
+    for (const k in LISTS) { if (['colours', 'type'].includes(k) && B[k].length) continue; for (const e of A[k].map((x) => ({ ...x }))) { if (e.file && !fileThere(a, e.file)) { if (k !== 'type') continue; delete e.file; } if (e.file) e.file = bring(b, k, path.join(folder(a), e.file), '.', k); const i = B[k].findIndex((y) => twin[k](y, e)); if (i < 0) B[k].push(e); else if (B[k][i].check && !e.check) B[k][i] = e; } }
+    A.hidden = true; A.into = b; settle(b, B, had); write(fileOf(a), saved(A)); write(fileOf(b), saved(B)); write(PROJECTS, Object.fromEntries(Object.entries(P).map(([dir, id]) => [dir, id === a ? b : id]))); });
 }
