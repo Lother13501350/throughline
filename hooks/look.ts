@@ -51,11 +51,11 @@ export type Palette = { ground: string; main: string; ink: string; all: string[]
 export function palette(colours: { hex: string; name?: string; share?: number }[]): Palette | undefined {
   const all = colours.filter((c) => isHex(c.hex)).sort((a, b) => (b.share ?? 0) - (a.share ?? 0))
   const called = (re: RegExp) => all.find((c) => re.test(c.name ?? ''))?.hex
-  const ground = called(/back|ground|背景|底/i) ?? all[0]?.hex
+  const ground = called(/\bback|(?<!fore)ground|\bbg\b|背景|底/i) ?? all[0]?.hex
   if (!ground) return undefined
   const rest = all.map((c) => c.hex).filter((h) => h !== ground)
-  const ink = called(/text|ink|文字|字色/i) ?? [...rest, '#FFFFFF', '#111111'].sort((a, b) => contrast(b, ground) - contrast(a, ground))[0] ?? INK
-  return { ground, main: called(/main|primary|主/i) ?? rest.find((h) => h !== ink) ?? ink, ink, all: all.map((c) => c.hex) }
+  const ink = called(/\btext(?!ure)|\bink\b|foreground|文字|字色/i) ?? [...rest, '#FFFFFF', '#111111'].sort((a, b) => contrast(b, ground) - contrast(a, ground))[0] ?? INK
+  return { ground, main: called(/\bmain|primary|主/i) ?? rest.find((h) => h !== ink) ?? ink, ink, all: all.map((c) => c.hex) }
 }
 
 export type Cover = { name: string; line: string; colours?: Palette; logo?: string; papers: (string | undefined)[] }

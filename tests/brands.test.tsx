@@ -35,7 +35,7 @@ type On = Parameters<TestBody>[1]
 // Stands for the engine and for `tl brand`: it writes down what the panel asks and answers as the tool does. `change` is what
 // a request does to the shelf; every change gives the brand a new rev.
 function under(on: On, change: (s: Shelf, r: Sent) => string | void = () => undefined) {
-  const at = { shelf: JSON.parse(JSON.stringify(START)) as Shelf, sent: [] as Sent[], opened: [] as string[][], isStale: false }
+  const at = { shelf: JSON.parse(JSON.stringify(START)) as Shelf, sent: [] as Sent[], opened: [] as string[][], isStale: false, pictures: 0, hasPictures: true }
   let steps = 0
   on('clock.now', () => ({ value: 1000 }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
@@ -46,7 +46,10 @@ function under(on: On, change: (s: Shelf, r: Sent) => string | void = () => unde
   on('fs.read', () => ({ value: JSON.stringify({ file: 'One' }) }))
   on('process.run', (_, e) => {
     const answer = (stdout: string) => ({ value: { exitCode: 0, stdout, stderr: '' } as never })
-    if (String(e.argv[1]).endsWith('/tools/thumbs.mjs')) return answer(JSON.stringify(e.argv.slice(6).map(() => PNG)))
+    if (String(e.argv[1]).endsWith('/tools/thumbs.mjs')) {
+      at.pictures += 1
+      return answer(at.hasPictures ? JSON.stringify(e.argv.slice(6).map(() => PNG)) : '')
+    }
     if (!String(e.argv[1]).endsWith('/tools/brand.mjs')) {
       at.opened.push([...e.argv])
       return answer('')
@@ -201,6 +204,10 @@ test('a folder opens once, and keeps to itself what was typed in it', async ($, 
   expect(at.sent).toHaveLength(1)
   expect(await drawing()).toContain('#883322')
   expect(await drawing()).not.toContain('@keyframes')
+  at.shelf.brands[0]!.colours[1]!.hex = '#225533'
+  await $.tool.call({ tool: 'Bash', command: 'node /s/tools/tl.mjs brand undo' })
+  expect(await drawing()).toContain('#225533')
+  expect(await drawing()).not.toContain('@keyframes')
   await ui.input({ key: 'in-fact', text: 'Half said', kind: 'change' })
   await ui.press({ key: 'shut' })
   await ui.press({ key: 'open-milk' })
@@ -211,6 +218,59 @@ test('a folder opens once, and keeps to itself what was typed in it', async ($, 
   expect(await ui.find({ key: 'say-name' })).toBeUndefined()
   await row.unmount()
   await ui.unmount()
+})
+
+test('typed words stay with their line, and an added fact leaves an empty field', async ($, on) => {
+  const at = under(on, (s, r) => {
+    if (r._[0] === 'add') s.brands[0]!.facts.push({ text: r._[2]! })
+  })
+  await $.session.start({ cwd: '/work/shop', surface: 'desktop', isInteractive: true })
+  const ui = await $.ui.mount({ ...PANEL, surface: 'desktop' })
+  await ui.press({ key: 'tab-brands' })
+  await ui.press({ key: 'open-tea' })
+  await ui.press({ key: 'section-facts' })
+  await ui.input({ key: 'in-fact', text: 'Since 1990' })
+  expect(await ui.find({ key: 'in-fact' })).toBeUndefined()
+  expect((await ui.find({ key: 'in-fact-1' }))?.props.value).toBe('')
+  // Claude takes out the line that is being written: the next one, which now has its number, is left alone.
+  await ui.press({ key: 'say-facts.1' })
+  await ui.input({ key: 'in-facts.1', text: 'Free delivery today', kind: 'change' })
+  at.shelf.brands[0]!.facts.splice(0, 1)
+  at.shelf.brands[0]!.rev = '9'
+  await $.tool.call({ tool: 'Bash', command: 'node /s/tools/tl.mjs brand drop facts.1' })
+  expect(await ui.find({ key: 'in-facts.1' })).toBeUndefined()
+  expect((await ui.find({ key: 'note' }))).toBeDefined()
+  // A change elsewhere in the brand does not take the words away.
+  await ui.press({ key: 'say-facts.1' })
+  await ui.input({ key: 'in-facts.1', text: '1000 users', kind: 'change' })
+  at.shelf.brands[0]!.say = 'tea'
+  at.shelf.brands[0]!.rev = '10'
+  await $.tool.call({ tool: 'Bash', command: 'node /s/tools/tl.mjs brand set say tea' })
+  expect((await ui.find({ key: 'in-facts.1' }))?.props.value).toBe('1000 users')
+  await ui.unmount()
+})
+
+test('what came of a press is told, and a missing picture gets another chance', async ($, on) => {
+  const at = under(on)
+  at.hasPictures = false
+  await $.session.start({ cwd: '/work/shop', surface: 'desktop', isInteractive: true })
+  const ui = await $.ui.mount({ ...PANEL, surface: 'desktop' })
+  await ui.press({ key: 'tab-brands' })
+  const before = at.pictures
+  await ui.press({ key: 'tab-brands' })
+  expect(at.pictures).toBeGreaterThan(before)
+  // The folder around it has a brand: without one of its own, the project still uses that.
+  await ui.press({ key: 'project-/work/shop' })
+  await ui.press({ key: 'no-brand' })
+  expect(at.sent.at(-1)).toMatchObject({ _: ['use', '-'], for: '/work/shop' })
+  expect((await ui.findAll({ type: 'Text' })).map((x) => x.text)).toContain('shop still uses Tea, like the folder it is in')
+  await ui.unmount()
+})
+
+test('a colour is known by whole words', () => {
+  const of = (...c: [string, string, number][]) => palette(c.map(([name, hex, share]) => ({ name, hex, share })))
+  expect(of(['White', '#FFFFFF', 50], ['Pink', '#FF8FB3', 40], ['Black', '#111111', 10])?.ink).toBe('#111111')
+  expect(of(['Foreground', '#111111', 60], ['Background', '#FFFFFF', 40])).toMatchObject({ ground: '#FFFFFF', ink: '#111111' })
 })
 
 test('merging, hiding and changing a project can be taken back', async ($, on) => {

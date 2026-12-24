@@ -23,7 +23,7 @@ const WORDS = {
     say: 'Say it like this', what: 'What it does', who: 'For', apart: 'What sets it apart', flow: 'How people use it', flowHow: 'One step after the other:  Take a photo > See the score',
     line: 'A line in its own voice', tone: 'Tone', narrator: 'Narrator',
     colours: 'Colours', type: 'Type', onScreen: 'On screen', near: 'Similar in the project', dim: 'Text is hard to read on this background.', hexHow: '#FF4A1C', typeHow: 'The name of the typeface', badHex: (s: string) => `"${s}" is not a colour like #FF4A1C.`,
-    factHow: 'Add one, press Enter', noEnd: 'No last day', until: (d: string) => `Until ${d}`, over: (d: string) => `Ended ${d}. No film uses it any more.`, dayHow: 'Last day, like 2026-12-31', badDay: (s: string) => `"${s}" is not a day like 2026-12-31.`,
+    factHow: 'Add one, press Enter', noEnd: 'No last day', until: (d: string) => `Until ${d}`, over: (d: string) => `Ended ${d}. No film uses it any more.`, still: (p: string, b: string) => `${p} still uses ${b}, like the folder it is in`, dayHow: 'Last day, like 2026-12-31', badDay: (s: string) => `"${s}" is not a day like 2026-12-31.`,
     logoFiles: 'Put logo files into the folder', matFiles: 'Put pictures and clips into the folder', again: 'Look again', lostFile: 'The file is gone', more: (n: number) => `${n} more in the folder`,
     noFilms: 'Films you make for this brand land here.', openFilm: (n: string) => `Open ${n}`, noFile: 'The file is not there any more.', ruleHow: 'Black outlines, hard shadows, no blur',
     merge: 'Merge into another brand', mergeInto: (n: string) => `Merge ${n} into`, hide: 'Hide', folder: 'Open the folder', hiddenOnes: (n: number) => `${n} hidden`, showAgain: (n: string) => `Show ${n} again`,
@@ -38,7 +38,7 @@ const WORDS = {
     say: '名字這樣唸', what: '它做什麼', who: '給誰用', apart: '和別人哪裡不同', flow: '大家怎麼用', flowHow: '一步接一步，像這樣：拍照 > 看分數',
     line: '一句代表它語氣的話', tone: '口吻', narrator: '旁白',
     colours: '顏色', type: '字體', onScreen: '畫面佔比', near: '專案裡相近的顏色', dim: '文字放在這個背景上不好讀。', hexHow: '#FF4A1C', typeHow: '字體名稱', badHex: (s: string) => `「${s}」不是像 #FF4A1C 這樣的顏色。`,
-    factHow: '新增一條，按 Enter', noEnd: '沒有截止日', until: (d: string) => `到 ${d}`, over: (d: string) => `${d} 已結束，不會再放進影片。`, dayHow: '最後一天，例如 2026-12-31', badDay: (s: string) => `「${s}」不是像 2026-12-31 這樣的日期。`,
+    factHow: '新增一條，按 Enter', noEnd: '沒有截止日', until: (d: string) => `到 ${d}`, over: (d: string) => `${d} 已結束，不會再放進影片。`, still: (p: string, b: string) => `${p} 還是用「${b}」，因為它外層的資料夾用這個品牌`, dayHow: '最後一天，例如 2026-12-31', badDay: (s: string) => `「${s}」不是像 2026-12-31 這樣的日期。`,
     logoFiles: '把 logo 檔放進資料夾', matFiles: '把圖片和影片放進資料夾', again: '重新讀取', lostFile: '檔案不見了', more: (n: number) => `資料夾裡還有 ${n} 個`,
     noFilms: '為這個品牌做的影片會出現在這裡。', openFilm: (n: string) => `打開「${n}」`, noFile: '找不到這個檔案了。', ruleHow: '黑色外框、硬陰影、不要模糊',
     merge: '併入另一個品牌', mergeInto: (n: string) => `把「${n}」併入`, hide: '隱藏', folder: '打開資料夾', hiddenOnes: (n: number) => `${n} 個已隱藏`, showAgain: (n: string) => `重新顯示「${n}」`,
@@ -72,26 +72,45 @@ const inLine = <T,>(fn: () => Promise<T>): Promise<T> => {
 // The states of a brand that this page's own changes have left behind: a second press made before the first one was drawn is no surprise.
 const left = new Set<string>()
 
+// What a line of a list is known by.
+const nameIn = (b: Brand | undefined, place: string): string[] => {
+  const [, list = '', n] = /^(\w+)\.(\d+)/.exec(place) ?? [], x = (b?.[list as 'facts'] as unknown as Record<string, string>[] | undefined)?.[Number(n) - 1]
+  return x ? (list === 'colours' ? [x.hex, x.name] : [x.text ?? x.file ?? x.family ?? x.name]).map(String) : []
+}
+// Shows what `tl brand` has answered. Lines go by their number: words that are being written for a line which now has
+// another number must not land on the one that took its place, so their field closes.
+async function show($: EngineInterface, a: Answer, L: Words) {
+  const was = await read($, shelf), d = await read($, desk), of = (s: Shelf | null) => s?.brands.find((x) => x.id === d.open)
+  const isMoved = /\.\d/.test(d.editing ?? '') && !nameIn(of(was), d.editing ?? '').some((x) => nameIn(of(a), d.editing ?? '').includes(x))
+  if (isMoved) {
+    drafts.delete(d.editing ?? '')
+    await update($, desk, (x): Desk => ({ ...x, editing: undefined, note: { text: L.stale, isBad: true } }))
+  }
+  await update($, shelf, () => keep(a))
+}
+
 export async function refresh($: EngineInterface, cwd: string, L: Words) {
   await inLine(async () => {
-    const a = await ask($, cwd, { _: ['list'] })
-    if (a) await update($, shelf, () => keep(a))
-    const text = a ? a.error : L.noTool
+    // A picture that could not be made gets another chance: the tools may have been set up since, or the file is whole now.
+    for (const k of failed) small.delete(k)
+    failed.clear()
+    const a = await ask($, cwd, { _: ['list'] }), text = a ? a.error : L.noTool
     await update($, desk, (d): Desk => ({ ...d, note: text ? { text, isBad: true } : undefined }))
+    if (a) await show($, a, L)
   })
 }
 // After Claude's own work: only where the page has been opened, and silently.
-export async function refreshSeen($: EngineInterface, cwd: string) {
+export async function refreshSeen($: EngineInterface, cwd: string, L: Words) {
   if (!(await read($, shelf))) return
   await inLine(async () => {
     const a = await ask($, cwd, { _: ['list'] })
-    if (a) await update($, shelf, () => keep(a))
+    if (a) await show($, a, L)
   })
 }
 
 // ── small copies of its pictures ──
 const PICTURE = /\.(png|jpe?g|webp|gif|avif|tiff?|svg|mp4|mov|m4v|webm)$/i
-const small = new Map<string, Promise<string | undefined>>()
+const small = new Map<string, Promise<string | undefined>>(), failed = new Set<string>()
 type Size = { w: number; h: number; fit: 'cover' | 'contain'; kind: 'png' | 'jpg' }
 async function pictures($: EngineInterface, files: string[], { w, h, fit, kind }: Size): Promise<(string | undefined)[]> {
   const keys = await Promise.all(files.map(async (f) => `${w}x${h} ${kind} ${f} ${(await $.fs.stat(f.replace(/@\d+$/, '')).catch(() => undefined))?.mtimeMs ?? 0}`))
@@ -100,7 +119,10 @@ async function pictures($: EngineInterface, files: string[], { w, h, fit, kind }
     const made = $.process.run(['node', `${$.plugin.root}/tools/thumbs.mjs`, String(w), String(h), fit, kind, ...missing.map((x) => x.f)])
       .then(({ stdout }) => JSON.parse(stdout) as (string | null)[], () => [])
       .catch((): (string | null)[] => [])
-    missing.forEach((x, i) => small.set(x.k, made.then((all) => all[i] ?? undefined)))
+    missing.forEach((x, i) => small.set(x.k, made.then((all) => {
+      if (!all[i]) failed.add(x.k)
+      return all[i] ?? undefined
+    })))
   }
   return Promise.all(keys.map((k) => small.get(k)))
 }
@@ -116,6 +138,8 @@ const isHex = (s: string) => /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.test(s)
 const drafts = new Map<string, string>()
 // How a folder looked when it was opened: it opens once, and does not open again because a colour in it has changed.
 const opened = new Map<string, string>()
+// How many facts were added since the folder was opened: each one leaves an empty field behind, not its own words.
+let added = 0
 
 export async function brandsPage($: EngineInterface, { ui, night, columns, cwd, L }: Page): Promise<RenderNode> {
   const { Box, Text, Button, Input, Image, Svg } = ui
@@ -129,7 +153,7 @@ export async function brandsPage($: EngineInterface, { ui, night, columns, cwd, 
 
   // One change. `own`: what it names cannot shift, so it may follow another change of this page that was not drawn yet.
   // `place`: the field it was typed in, which closes.
-  const change = (request: Request | ((now: Brand) => Request | undefined), { note, own = false, place, then = {} }: { note?: string; own?: boolean; place?: string; then?: Partial<Desk> } = {}) =>
+  const change = (request: Request | ((now: Brand) => Request | undefined), { note, own = false, place, then = {} }: { note?: string | ((a: Answer) => string); own?: boolean; place?: string; then?: Partial<Desk> } = {}) =>
     inLine(async () => {
       const now = (await read($, shelf))?.brands.find((x) => x.id === b?.id)
       const isMine = b?.rev !== undefined && left.has(b.rev)
@@ -145,12 +169,13 @@ export async function brandsPage($: EngineInterface, { ui, night, columns, cwd, 
         left.add(rev)
         left.delete(after)
       }
-      await update($, shelf, () => keep(a))
+      await show($, a, L)
       if (a.stale) return set({ note: isMine ? undefined : { text: L.stale, isBad: true, place: spot } })
       if (a.error) return set({ note: { text: a.error, isBad: true, place: spot } })
       // What was typed is kept until it has arrived: a refused field still holds it.
       if (place) drafts.delete(place)
-      await set({ ...(place ? { editing: undefined } : {}), ...then, note: note ? { text: note, step: built.step ? undefined : a.step, place: built.step ? d.note?.place : spot } : undefined })
+      if (place === 'fact') added += 1
+      await set({ ...(place ? { editing: undefined } : {}), ...then, note: note ? { text: typeof note === 'function' ? note(a) : note, step: built.step ? undefined : a.step, place: built.step ? d.note?.place : spot } : undefined })
     })
 
   // ── what a page is made of ──
@@ -188,7 +213,7 @@ export async function brandsPage($: EngineInterface, { ui, night, columns, cwd, 
   // `then` runs with what was typed; a field that was left empty takes its place out, if there was something in it
   const field = (key: string, value: string, hint: string, save: (text: string) => unknown, { rows = 1, focus = true, clears = true }: { rows?: number; focus?: boolean; clears?: boolean } = {}) => (
     <Box flexDirection="column" gap={night ? 'xs' : 0}>
-    <Input key={`in-${key}`} value={drafts.get(key) ?? value} placeholder={hint} submitLabel={L.save} rows={rows} autoFocus={focus ? true : undefined}
+    <Input key={`in-${key}${key === 'fact' && added ? `-${added}` : ''}`} value={drafts.get(key) ?? value} placeholder={hint} submitLabel={L.save} rows={rows} autoFocus={focus ? true : undefined}
       onInput={(text) => { drafts.set(key, text) }}
       onSubmit={async (text) => {
         const said = text.trim()
@@ -270,6 +295,7 @@ export async function brandsPage($: EngineInterface, { ui, night, columns, cwd, 
     const go = (x: Brand) => {
       drafts.clear()
       opened.delete(x.id)
+      added = 0
       return set({ ...FRESH, sections: d.sections, open: x.id })
     }
     const sub = (x: Brand) => {
@@ -282,15 +308,20 @@ export async function brandsPage($: EngineInterface, { ui, night, columns, cwd, 
     const used = night && Svg ? await Promise.all(shown.map((x) => cover(x, false))) : []
     const choice = (p: Project, id: string | null, name: string, face: Cover | undefined) => {
       const isOn = p.brand === id || (id === null && !shown.some((x) => x.id === p.brand))
-      const press = async () => { await change({ _: ['use', id ?? 'none'], for: p.dir }, { note: L.now(p.name, name), then: { picking: undefined } }) }
+      // A folder without a brand of its own has the one of the folder around it: what is told is what came of it.
+      const told = (a: Answer) => {
+        const now = [a.here, ...a.projects].find((x) => x?.dir === p.dir)?.brand ?? null
+        return now === id ? L.now(p.name, name) : L.still(p.name, a.brands.find((x) => x.id === now)?.name ?? L.noBrand)
+      }
+      const press = async () => { await change({ _: ['use', id ?? '-'], for: p.dir }, { note: told, then: { picking: undefined } }) }
       return night && Svg ? (
-        <Button key={`use-${id ?? 'none'}`} label={L.now(p.name, name)} plain onPress={press}>
+        <Button key={id ? `use-${id}` : 'no-brand'} label={L.now(p.name, name)} plain onPress={press}>
           <Box flexDirection="column" width={9} alignItems="center" gap="xs">
             {face ? <Svg source={folder(face, 'rest', { papers: false })} alt="" width={66} height={53} /> : <Box height={3} alignItems="center"><Text {...faint}>—</Text></Box>}
             <Text size="footnote" wrap="truncate-end" weight={isOn ? 'semibold' : 'regular'} color={isOn ? LIT : INK}>{name}</Text>
           </Box>
         </Button>
-      ) : <Button key={`use-${id ?? 'none'}`} label={`${isOn ? '● ' : ''}${name}`} onPress={press} />
+      ) : <Button key={id ? `use-${id}` : 'no-brand'} label={`${isOn ? '● ' : ''}${name}`} onPress={press} />
     }
     return (
       <Box flexDirection="column" gap={night ? 'lg' : 1} {...(night ? { width: columns } : {})}>
@@ -359,10 +390,12 @@ export async function brandsPage($: EngineInterface, { ui, night, columns, cwd, 
   const c = await cover(b, false)
   const look = JSON.stringify(c)
   if (!opened.has(b.id)) opened.set(b.id, look)
+  const isOpening = opened.get(b.id) === look
+  if (!isOpening) opened.set(b.id, '')
   const shut = () => set({ open: undefined, shut: b.id, editing: undefined, merging: undefined, material: undefined, note: undefined })
   const top = () => (
     <Box flexDirection="column" gap={night ? 'sm' : 0}>
-      {night && Svg ? <Svg source={openFolder(c, opened.get(b.id) === look)} alt={b.name} isInteractive /> : null}
+      {night && Svg ? <Svg source={openFolder(c, isOpening)} alt={b.name} isInteractive /> : null}
       <Box gap="sm" alignItems="center">
         <Box flexDirection="column" flexGrow={1} flexShrink={1}>
           {b.error ? <Text size="heading" weight="bold" {...ink}>{b.name}</Text> : d.editing === 'name' ? field('name', b.name, '', (text) => setPlace('name', [text], b.name), { clears: false }) : night ? (

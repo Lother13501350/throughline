@@ -12,11 +12,13 @@
 // Every command takes --brand <name> for another brand than this project's. Nothing here leaves the computer.
 // The panel asks in the same words:  tl brand -  reads { "_": ["set", "say", "..."], "brand": id, "rev": ..., "json": true } from its input, so that
 // whatever a person types is a value and never an option.  --json, as the last word, answers with all brands and projects,  --rev  refuses a brand that has changed
-// since,  use --for <folder>  names another project,  undo --step <key>  takes back that step only
+// since,  use --for <folder>  names another project,  undo --step <key>  takes back that step only.  Its brands are ids, and  use -  is no brand
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { opts } from './lib/core.mjs';
-import { WORDS, rev, expect, lastStep, LISTS, listName, load, ids, need, nameOf, folder, fileThere, aside, ended, home, waiting, where, projects, brandOf, create, give, set, confirm, drop, use, useInFilm, hide, merge, undo, stop } from './lib/brand.mjs';
+import { WORDS, hexes, rev, expect, lastStep, LISTS, listName, load, ids, need as called, nameOf, folder, fileThere, aside, ended, home, waiting, where, projects, brandOf, create, give, set, confirm, drop, use, useInFilm, hide, merge, undo, stop } from './lib/brand.mjs';
 import { brandOfFilm, brief, record, tellBrief, tellRecord } from './lib/brief.mjs';
-const argv = process.argv.slice(2), o = argv[0] === '-' ? JSON.parse(fs.readFileSync(0, 'utf8')) : opts(argv), [cmd = o.json ? 'list' : 'show', ...rest] = o._;
+const argv = process.argv.slice(2), o = argv[0] === '-' ? JSON.parse(fs.readFileSync(0, 'utf8')) : opts(argv), [cmd = o.json ? 'list' : 'show', ...rest] = o._, panel = argv[0] === '-';
+// a person says a brand's name; the panel says its id, which another brand may have for a name
+const need = (name) => (panel && ids().includes(name) ? name : called(name));
 // `use --film fofun` means the same as `use fofun --film`
 for (const f of ['film', 'here']) if (typeof o[f] === 'string') { rest.push(o[f]); o[f] = true; }
 const HOW = 'tl brand new "Name"  starts one,  tl brand use <brand>  takes one there is';
@@ -41,6 +43,7 @@ const missing = (at) => { const h = brandOf(at); return h?.missing ? `This film 
 const current = () => { if (typeof o.brand === 'string') return need(o.brand); const at = where(), h = brandOf(at); return h?.id && !h.hidden ? h.id : stop(`${missing(at) || 'This project has no brand yet.'}\n${HOW},  --brand <name>  names another one.`); };
 // the folder that gets the brand. A film that lies directly in the home folder has no project around it: null, the film keeps it
 const project = (at) => { const dir = o.here ? at.here : at.root; return ![os.homedir(), path.parse(dir).root].some((d) => { try { return path.relative(fs.realpathSync.native(d), dir) === ''; } catch { return false; } }) ? dir : at.film ? null : stop('Run this inside the project.'); };
+const mine = (at) => { try { return project(at); } catch { return null; } }; // the home folder is no project
 const want = (n, how) => { if (rest.length < n) stop(how); };
 const told = (id, r) => { if (r.kept.length) console.log('Stays as the person had it:\n' + r.kept.map((s) => '  ' + s).join('\n')); if (r.out.length) console.log('Left out, a brand has no place for it: ' + r.out.join(', ')); const W = waiting(load(id)); console.log(W.length ? `${nameOf(id)}: ${W.length} to check with the person: ${W.join(' ')}` : `${nameOf(id)}: nothing waits to be checked.`); };
 
@@ -49,8 +52,8 @@ const DO = {
     const all = ids().filter((id) => { try { return !load(id).hidden; } catch { return true; } }).map(nameOf); console.log(`${missing(at) || 'This project has no brand yet.'}${all.length ? `\nBrands: ${all.join(', ')}` : ''}\n${HOW}`); },
   list() { const all = ids(), P = Object.entries(projects()); if (!all.length) return console.log(`No brands yet. ${HOW}`);
     for (const id of all) { let b; try { b = load(id); } catch (e) { console.log(`${id}   ${e.message}`); continue; } const W = waiting(b).length; console.log(`${b.name.padEnd(20)} ${home(folder(id))}${b.into ? `   merged into ${nameOf(b.into)}` : b.hidden ? '   hidden' : W ? `   ${W} to check` : ''}`); for (const [dir, to] of P) if (to === id) console.log(`${' '.repeat(21)}used by ${home(dir)}${fs.existsSync(dir) ? '' : '   (not there any more)'}`); } },
-  new() { want(1, 'tl brand new "Name"'); const at = where(), dir = project(at), had = brandOf(dir ? { ...at, film: undefined } : at), id = create(rest.join(' '), had?.id && !had.hidden ? undefined : dir); if (!dir && !(had?.id && !had.hidden)) useInFilm(id, at.film); console.log(`Made ${home(folder(id))}\n${had?.id && !had.hidden ? `This project still uses ${nameOf(had.id)}; to change that:  tl brand use "${nameOf(id)}"` : `${dir ? home(dir) : 'This film'} uses it from now on.`}\nLogos, fonts and pictures can be dropped into its folders: logo, fonts, materials.`); for (const d of ['logo', 'fonts', 'materials']) fs.mkdirSync(path.join(folder(id), d), { recursive: true }); },
-  use() { want(1, 'tl brand use <brand|none>'); const name = rest.join(' '), id = /^none$/i.test(name) ? null : need(name), at = where(); if (id && load(id).hidden) stop(load(id).into ? `${nameOf(id)} was merged into ${nameOf(load(id).into)}.` : `${nameOf(id)} is hidden:  tl brand unhide "${nameOf(id)}"`);
+  new() { want(1, 'tl brand new "Name"'); const at = where(), dir = panel ? mine(at) : project(at), had = brandOf(dir ? { ...at, film: undefined } : at), id = create(rest.join(' '), had?.id && !had.hidden ? undefined : dir); if (!dir && at.film && !(had?.id && !had.hidden)) useInFilm(id, at.film); console.log(`Made ${home(folder(id))}\n${had?.id && !had.hidden ? `This project still uses ${nameOf(had.id)}; to change that:  tl brand use "${nameOf(id)}"` : `${dir ? home(dir) : 'This film'} uses it from now on.`}\nLogos, fonts and pictures can be dropped into its folders: logo, fonts, materials.`); for (const d of ['logo', 'fonts', 'materials']) fs.mkdirSync(path.join(folder(id), d), { recursive: true }); },
+  use() { want(1, 'tl brand use <brand|none>'); const name = rest.join(' '), id = (panel ? name === '-' : /^none$/i.test(name)) ? null : need(name), at = where(); if (id && load(id).hidden) stop(load(id).into ? `${nameOf(id)} was merged into ${nameOf(load(id).into)}.` : `${nameOf(id)} is hidden:  tl brand unhide "${nameOf(id)}"`);
     if (typeof o.for === 'string' && !(o.for in projects()) && o.for !== at.root) stop(`${o.for} is not a project with a brand.`); const dir = typeof o.for === 'string' ? o.for : o.film ? null : project(at);
     if (!dir) { if (!at.film) stop('This is not a film folder.'); useInFilm(id, at.film); return console.log(id ? `This film uses ${nameOf(id)}.` : 'This film uses the brand of its project.'); }
     use(id, dir); const own = at.film && brandOf(at)?.by === 'film'; console.log(`${home(dir)} uses ${id ? nameOf(id) : 'no brand'}.${own ? ' This film keeps the brand of its own:  tl brand use none --film  gives that up.' : ''}`); },
@@ -68,9 +71,11 @@ const DO = {
 };
 // everything at once, for the panel: all brands with what waits in them, and which project uses which
 function all() {
-  const at = where(), P = projects(), uses = (dir) => { try { return brandOf({ here: dir })?.id ?? null; } catch { return P[dir] ?? null; } }, row = (dir) => ({ dir, name: path.basename(dir) || dir, brand: uses(dir), there: fs.existsSync(dir) }); let here = null; try { here = project(at); } catch { /* the home folder is no project */ }
+  const at = where(), P = projects(), uses = (dir) => { try { return brandOf({ here: dir })?.id ?? null; } catch { return P[dir] ?? null; } }, row = (dir) => ({ dir, name: path.basename(dir) || dir, brand: uses(dir), there: fs.existsSync(dir) }); const here = mine(at);
   const one = (id) => { let b; try { b = load(id); } catch (e) { return { id, name: id, folder: folder(id), error: e.message }; } const lost = (x) => (x.file && !fileThere(id, x.file) ? { ...x, lost: true } : x);
-    return { id, folder: folder(id), rev: rev(id), hidden: !!b.hidden, into: b.into && nameOf(b.into), waits: waiting(b), ...Object.fromEntries([...WORDS, 'flow'].map((k) => [k, b[k]])), ...Object.fromEntries(Object.keys(LISTS).map((k) => [k, b[k].map((x) => (k === 'facts' && ended(x) ? { ...x, over: true } : lost(x)))])) }; };
+    // a brand.json written by hand may hold anything: the panel gets texts, and a line without its main word keeps its number
+    const plain = (k, x) => ({ ...Object.fromEntries(Object.entries(x).map(([n, v]) => [n, n === 'near' ? hexes(v) : ['check', 'share', 'weight', 'length'].includes(n) && typeof v !== 'object' ? v : ['string', 'number'].includes(typeof v) ? String(v) : undefined])), [LISTS[k][0]]: ['string', 'number'].includes(typeof x[LISTS[k][0]]) && String(x[LISTS[k][0]]).trim() || '?' });
+    return { id, folder: folder(id), rev: rev(id), hidden: !!b.hidden, into: b.into && nameOf(b.into), waits: waiting(b), ...Object.fromEntries([...WORDS, 'flow'].map((k) => [k, b[k]])), ...Object.fromEntries(Object.keys(LISTS).map((k) => [k, b[k].map((x) => plain(k, x)).map((x) => (k === 'facts' && ended(x) ? { ...x, over: true } : lost(x)))])) }; };
   return { here: here && row(here), brands: ids().map(one), projects: Object.keys(P).filter((d) => d !== here).map(row) };
 }
 const say = console.log, answer = (more) => { let now; try { now = all(); } catch (e) { now = { brands: [], projects: [], here: null, error: e.message }; } say(JSON.stringify({ ...now, ...more })); };

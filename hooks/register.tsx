@@ -339,7 +339,7 @@ export const register: Register = (on, options) => {
       const result = await next(e)
       await seeFrame($, cwd)
       // These change a brand's folder, which the panel may be showing.
-      if (tlCommands(e.command).some((c) => c === 'brand' || c === 'new' || c === 'final')) await refreshSeen($, cwd)
+      if (tlCommands(e.command).some((c) => c === 'brand' || c === 'new' || c === 'final')) await refreshSeen($, cwd, B)
       return result
     }
     if ((e.tool === 'Write' || e.tool === 'Edit') && typeof e.file_path === 'string') {
@@ -359,7 +359,7 @@ export const register: Register = (on, options) => {
     const result = await next(e)
     if (e.agentId !== undefined) return result
     await update($, busy, () => false)
-    if ((await read($, tab)) === 'brands') await refreshSeen($, cwd)
+    if ((await read($, tab)) === 'brands') await refreshSeen($, cwd, B)
     await seeFrame($, cwd)
     const r = await read($, run)
     if (r.phase !== 'working' || r.asked || r.step < 10) return result
