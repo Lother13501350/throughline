@@ -179,6 +179,10 @@ that look like none of the few, are left out. Press a small square to keep that 
 until you do. The product's sentence about itself comes along too and waits for you to confirm it. For another brand, press
 **New brand** and paste an address such as `example.com`, or name a folder.
 
+If the folder you opened is not one project but holds many, Throughline does not mix them into one brand. It lists them, what
+you worked on last on top, and reads the one you press. **Read the whole folder as one** is there for when they do belong
+together.
+
 After that, **Settings** shows one folder per brand. Press a folder to open it and any line in it to change it; press
 **Confirm** where Claude has filled something in by itself. Below the folders you choose which brand each project uses. Two
 brands can be merged, a brand you no longer need can be hidden, and **Undo** takes back what you just did.

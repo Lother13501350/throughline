@@ -124,6 +124,26 @@ function result(N, { from, name, logos }) {
   const ink = logos.flatMap((l) => { try { return /\.svg$/i.test(l.file) ? inkOf(fs.readFileSync(l.file, 'utf8')) : []; } catch { return []; } }), seen = coloursOf(N, ink), { families: L, left, rest } = families(seen), part = shares(L.map((f) => f.share)), W = N.words, title = bareTitle(W.title?.v ?? '', name);
   return { from, name, count: seen.size, families: L.map((f, i) => ({ ...f, share: part[i] })), left, rest, logos, type: typeOf(N), words: Object.fromEntries(Object.entries({ what: W.what?.v, line: W.line?.v ?? (/\S\s+\S+\s+\S|[\u2e80-\uffef]{5}/.test(title) ? title : undefined) }).filter(([, v]) => v)) };
 }
+
+// ── a folder that only holds projects ──
+// what stands at the top of a project, and what else makes a folder one thing
+const TOP = /^(\.git|package\.json|deno\.jsonc?|pubspec\.yaml|cargo\.toml|go\.mod|pyproject\.toml|requirements\.txt|composer\.json|gemfile|build\.gradle(\.kts)?|pom\.xml|package\.swift|index\.(html?|php)|.+\.(xcodeproj|xcworkspace|sln|csproj|uproject))$/i, ONE = /^(readme(\..+)?|makefile|(docker-)?compose\.ya?ml|\.gitignore|film\.json)$/i;
+// the halves of one product, each with a package of its own
+const HALF = /^(front-?end|back-?end|server|client|api|web|web-?site|site|www|apps?|mobile|ios|android|desktop|admin|dashboard|landing|docs?|shared|common|core|ui|libs?|packages|services?|functions|workers?|infra|cms|db|database|scripts|tools|extension)$/i;
+const names = (d) => { try { return fs.readdirSync(d, { withFileTypes: true }); } catch { return []; } }, changed = (...F) => Math.max(0, ...F.map((f) => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } })), isTop = (L) => L.some((e) => TOP.test(e.name));
+// The projects in a folder that is none itself, what was worked on last on top. null: the folder is one project.
+// A git worktree is a copy of its project and not another one, and a film made here is no product.
+export function inside(dir) {
+  const root = real(dir), all = names(root); if ([os.homedir(), path.parse(root).root].some((d) => real(d) === root) || all.some((e) => TOP.test(e.name) || (e.isFile() && ONE.test(e.name)))) return null; const found = new Map();
+  for (const e of all.slice(0, 3000)) { if (!e.isDirectory() || ASIDE.test(e.name + '/')) continue; const d = path.join(root, e.name), L = names(d); if (L.some((x) => x.name === 'film.json')) continue;
+    // a product may lie one folder deeper, beside its papers
+    if (!isTop(L) && !L.slice(0, 60).some((x) => x.isDirectory() && !ASIDE.test(x.name + '/') && isTop(names(path.join(d, x.name))))) continue;
+    const g = path.join(d, '.git'), git = L.some((x) => x.name === '.git'); let own = git ? g : d; if (git) try { own = real(path.resolve(d, /^gitdir:\s*(.+?)\s*$/m.exec(fs.readFileSync(g, 'utf8'))[1]).replace(/[\\/]worktrees[\\/][^\\/]+[\\/]?$/, '')); } catch { /* a folder: it is the checkout itself */ }
+    const x = { dir: d, name: e.name, git, isMain: own === g, at: git ? changed(...[own, ...names(path.join(own, 'worktrees')).map((y) => path.join(own, 'worktrees', y.name))].flatMap((y) => [path.join(y, 'index'), path.join(y, 'logs/HEAD')])) : changed(d, ...L.slice(0, 60).map((y) => path.join(d, y.name))) }, was = found.get(own); if (!was || (x.isMain && !was.isMain) || (!was.isMain && x.name < was.name)) found.set(own, x); }
+  const day = (t) => new Date(t).setHours(0, 0, 0, 0), P = [...found.values()].sort((a, b) => day(b.at) - day(a.at) || b.git - a.git || b.at - a.at || (a.name < b.name ? -1 : 1)); if (P.filter((x) => !HALF.test(x.name)).length < 2) return null;
+  return { dir: root, name: path.basename(root), projects: P.map(({ dir, name, at }) => ({ dir, name, days: Math.max(0, Math.round((day(Date.now()) - day(at)) / 864e5)) })) };
+}
+
 const slugless = (s) => tidy(s, 48).split(/\s+[|–—·:-]\s+/)[0].trim();
 
 export function project(dir) {

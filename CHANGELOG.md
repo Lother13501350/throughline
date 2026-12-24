@@ -14,7 +14,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 - A brand can be read instead of typed. The first time **Settings** opens, it shows what the project's own code says: every
   colour brought down to a few, colours that are only on warnings left out, the logo and the typefaces. Exchange any colour,
   then save. **New brand** does the same for a website or another folder. `tl brand find`, `tl brand new --from` and
-  `tl brand read` with a folder or an address do it without the panel.
+  `tl brand read` with a folder or an address do it without the panel. A folder that holds many projects is not mixed into
+  one brand: its projects are listed, and the one you name is read.
 - A film starts from its brand. `tl new` writes `docs/00_brand.md`: what the film may use, what is not confirmed, what has
   ended, and what the earlier films did; logo and fonts are copied into the film. `tl brand brief` writes it anew.
 - **Settings** in the side panel: every brand as a folder that opens. Read and change its seven parts, confirm what Claude

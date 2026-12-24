@@ -18,12 +18,22 @@ type Page = {
   save: () => unknown
   later: () => unknown
   toHabits: () => unknown
+  // one of the projects in the folder, or with `whole` all of them as one; and back to their list
+  pick: (dir: string, name: string, whole?: boolean) => unknown
+  back: () => unknown
   // what was typed may have been meant as a name, though a folder is called that
   empty?: () => unknown
 }
-const MOST_SQUARES = 16
+const MOST_SQUARES = 16, MOST_PROJECTS = 8
 
-export function readingPage(r: Reading, { ui, night, columns, L, marks, set, save, later, toHabits, empty }: Page): RenderNode {
+// A square of colour. The app gives a box with a border round corners and room inside, so a small one grows: its edge is
+// a square of its own behind it. One that would vanish on the dark ground gets a grey edge, the chosen one an orange ring.
+export const chip = (Box: Ui['Box'], hex: string, width: number, height: number, isOn = false): RenderNode => {
+  const inner = (by: number, color: string, inside?: RenderNode) => <Box width={width - by * 2} height={height - by} flexShrink={0} alignItems="center" justifyContent="center" backgroundColor={color}>{inside ?? null}</Box>
+  return isOn ? inner(0, ORANGE, inner(0.2, NIGHT, inner(0.4, hex))) : contrast(hex, NIGHT) < 1.3 ? inner(0, LINE, inner(0.14, hex)) : inner(0, hex)
+}
+
+export function readingPage(r: Reading, { ui, night, columns, L, marks, set, save, later, toHabits, pick, back, empty }: Page): RenderNode {
   const { Box, Text, Button, Input, Svg } = ui
   const ink = night ? { color: INK } : {}
   const faint = night ? { color: MUTED } : { dimColor: true }
@@ -37,7 +47,43 @@ export function readingPage(r: Reading, { ui, night, columns, L, marks, set, sav
     ) : <Button key={key} label={label} variant="primary" onPress={async () => { await press() }} />
   const page = (...inside: (RenderNode | false)[]) => <Box flexDirection="column" gap={night ? 'lg' : 1} {...(night ? { width: columns } : {})}>{inside.map((x) => x || null)}</Box>
 
-  const f = r.found
+  const f = r.found, hair = night ? <Box height={0.06} width="100%" backgroundColor={HAIR} /> : null
+  // ── a folder that only holds projects: one of them has to be named ──
+  if (!f && r.inside && !r.isPicked) {
+    const P = r.inside.projects, dir = r.inside.dir
+    return page(
+      <Box key="inside" flexDirection="column" gap={night ? 'xs' : 0}>
+        <Text size="footnote" {...faint}>{L.inFolder(r.inside.name)}</Text>
+        <Box gap="sm" alignItems="flex-end">
+          {night && Svg ? <Svg source={bigNumber(P.length)} alt={String(P.length)} width={String(P.length).length * 44 + 4} height={62} /> : null}
+          <Text size={night ? 'title' : 'body'} weight="bold" {...ink}>{night ? L.nProjects : `${P.length} ${L.nProjects}`}</Text>
+        </Box>
+        <Text {...ink}>{L.whichOne}</Text>
+        {r.error ? <Text size="footnote" color={LIT}>{r.error}</Text> : null}
+      </Box>,
+      <Box key="projects" flexDirection="column">
+        {P.slice(0, r.isAll ? P.length : MOST_PROJECTS).map((x) => night ? (
+          <Box key={`in-${x.dir}`} flexDirection="column">
+            {hair}
+            <Button key={`pick-${x.name}`} label={`${x.name}, ${L.ago(x.days)}`} plain onPress={async () => { await pick(x.dir, x.name) }}>
+              <Box width={columns} paddingY="sm" gap="sm" alignItems="center" hover={{ backgroundColor: HAIR }}>
+                <Box flexGrow={1} flexShrink={1}><Text weight="medium" wrap="truncate-end" {...ink}>{x.name}</Text></Box>
+                <Text size="footnote" {...faint}>{L.ago(x.days)}</Text>
+              </Box>
+            </Button>
+          </Box>
+        ) : <Button key={`pick-${x.name}`} label={`${x.name}  ${L.ago(x.days)}`} plain onPress={async () => { await pick(x.dir, x.name) }} />)}
+        {hair}
+      </Box>,
+      <Box key="beside" gap="md" flexWrap="wrap">
+        {!r.isAll && P.length > MOST_PROJECTS ? small('all-projects', L.showAll(P.length), () => set({ isAll: true })) : null}
+        {small('as-one', L.asOne, () => pick(dir, r.inside?.name ?? '', true))}
+        {empty ? small('start-empty', L.startEmpty(r.what), empty) : null}
+        {small('later', L.notNow, later)}
+        {small('to-habits', L.habits, toHabits)}
+      </Box>,
+    )
+  }
   if (!f) {
     return page(
       <Box key="reading" gap="sm" alignItems="center">{Svg ? <Svg source={REC} alt="" width={10} height={10} isInteractive /> : null}<Text {...ink}>{L.reading(r.what)}</Text></Box>,
@@ -51,7 +97,7 @@ export function readingPage(r: Reading, { ui, night, columns, L, marks, set, sav
   const square = (i: number, hex: string) => {
     const isOn = kept(i) === hex
     return night ? (
-      <Box key={`sq-${hex}`}><Button key={`keep-${i}-${hex}`} label={L.keepThis(hex)} plain onPress={async () => { await keep(i, hex) }}><Box width={2.1} height={1} backgroundColor={hex} {...(isOn ? { borderStyle: 'single' as const, borderColor: ORANGE } : contrast(hex, NIGHT) < 1.3 ? { borderStyle: 'single' as const, borderColor: LINE } : {})} /></Button></Box>
+      <Box key={`sq-${hex}`}><Button key={`keep-${i}-${hex}`} label={L.keepThis(hex)} plain onPress={async () => { await keep(i, hex) }}>{chip(Box, hex, 2.1, 1, isOn)}</Button></Box>
     ) : <Button key={`keep-${i}-${hex}`} label={hex} plain dimColor onPress={async () => { await keep(i, hex) }} />
   }
   const row = (x: (typeof f.families)[number], i: number) => {
@@ -60,7 +106,7 @@ export function readingPage(r: Reading, { ui, night, columns, L, marks, set, sav
     if (isDone) return <Box key={`fam-${i}`}>{Svg ? <Svg source={gather(hex, name, x.all, r.isDone === true)} alt={`${name} ${hex}`} isInteractive={r.isDone === true} /> : <Text>{`${name} ${hex}`}</Text>}</Box>
     return (
       <Box key={`fam-${i}`} gap="sm" alignItems="center">
-        <Box width={6.4} height={3} flexShrink={0} backgroundColor={hex} {...(contrast(hex, NIGHT) < 1.3 ? { borderStyle: 'single' as const, borderColor: LINE } : {})} />
+        {chip(Box, hex, 6.4, 3)}
         <Box flexWrap="wrap" gap="xs" flexShrink={1} alignItems="center">
           {x.all.slice(0, MOST_SQUARES).map((x) => square(i, x))}
           {x.all.length > MOST_SQUARES ? <Text size="caption" {...faint}>{`+${x.all.length - MOST_SQUARES}`}</Text> : null}
@@ -74,7 +120,6 @@ export function readingPage(r: Reading, { ui, night, columns, L, marks, set, sav
       {night ? <Box gap="xs">{some.slice(0, 5).map((x) => <Box width={1.4} height={0.7} backgroundColor={x} />)}</Box> : <Text>{some.slice(0, 5).map((x) => <Text color={x}>■</Text>)}</Text>}
     </Box>
   )
-  const hair = night ? <Box height={0.06} width="100%" backgroundColor={HAIR} /> : null
   const n = isDone ? f.families.length : f.count
   return page(
     <Box key="found" flexDirection="column" gap={night ? 'xs' : 0}>
@@ -122,6 +167,7 @@ export function readingPage(r: Reading, { ui, night, columns, L, marks, set, sav
       <Box gap="md" flexWrap="wrap">
         {isDone && night && f.count > f.families.length ? small('choose', L.chooseAgain, () => set({ isDone: false, isNaming: undefined, error: undefined })) : null}
         {isDone && !r.isNaming ? small('rename', L.otherName, () => set({ isNaming: true, error: undefined })) : null}
+        {r.inside ? small('others', L.others, back) : null}
         {empty ? small('start-empty', L.startEmpty(r.what), empty) : null}
         {small('later', L.notNow, later)}
         {small('to-habits', L.habits, toHabits)}

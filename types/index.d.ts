@@ -78,8 +78,11 @@ export type Found = {
   type: { family: string; use: string; weight?: string; file?: string }[]
   words: { what?: string; line?: string }
 }
+// A folder that is no project itself and only holds some. `days`: since they were worked on last.
+export type Inside = { dir: string; name: string; projects: { dir: string; name: string; days: number }[] }
 // A reading the person has not kept yet: what is being read, what was found, the colour they keep of each family, and the name.
-export type Reading = { what: string; isWord?: boolean; found?: Found; keep: string[]; name: string; isDone?: boolean; isNaming?: boolean; isSaving?: boolean; error?: string }
+// `inside`: the projects to choose from; `isPicked`: one of them is being read, or was; `isAll`: every one of them is listed.
+export type Reading = { what: string; isWord?: boolean; inside?: Inside; isPicked?: boolean; isAll?: boolean; found?: Found; keep: string[]; name: string; isDone?: boolean; isNaming?: boolean; isSaving?: boolean; error?: string }
 // What is open on the brands page.
 export type Desk = {
   open?: string

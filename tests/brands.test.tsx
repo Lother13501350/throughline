@@ -44,12 +44,12 @@ const FOUND: Found = {
   words: { what: 'A shop for tea' },
 }
 type Colour = { hex: string; name: string; near: string[] }
-type Sent = { _: string[]; brand?: string; rev?: string; step?: string; for?: string; sure?: { colours: Colour[]; type: { use: string }[]; logos: unknown[] }; guess?: Found['words'] }
+type Sent = { _: string[]; whole?: boolean; brand?: string; rev?: string; step?: string; for?: string; sure?: { colours: Colour[]; type: { use: string }[]; logos: unknown[] }; guess?: Found['words'] }
 type On = Parameters<TestBody>[1]
 // Stands for the engine and for `tl brand`: it writes down what the panel asks and answers as the tool does. `change` is what
 // a request does to the shelf; every change gives the brand a new rev.
 function under(on: On, change: (s: Shelf, r: Sent) => string | void = () => undefined) {
-  const at = { shelf: JSON.parse(JSON.stringify(START)) as Shelf, sent: [] as Sent[], opened: [] as string[][], isStale: false, pictures: 0, hasPictures: true, found: {} as Record<string, unknown>, wait: undefined as Promise<void> | undefined, finds: 0 }
+  const at = { shelf: JSON.parse(JSON.stringify(START)) as Shelf, sent: [] as Sent[], opened: [] as string[][], isStale: false, pictures: 0, hasPictures: true, found: {} as Record<string, unknown>, wait: undefined as Promise<void> | undefined, finds: 0, asked: undefined as Sent | undefined }
   let steps = 0
   on('clock.now', () => ({ value: 1000 }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
@@ -72,6 +72,7 @@ function under(on: On, change: (s: Shelf, r: Sent) => string | void = () => unde
     if (r._[0] === 'list') return answer(JSON.stringify(at.shelf))
     if (r._[0] === 'find') {
       at.finds += 1
+      at.asked = r
       await at.wait
       return answer(JSON.stringify(at.found[r._[1] ?? ''] ?? { found: null }))
     }
@@ -389,6 +390,112 @@ for (const surface of ['desktop', 'terminal', 'vscode', 'mobile'] as const) {
     await ui.unmount()
   })
 }
+
+const MANY = { found: null, inside: { dir: '/work', name: 'work', projects: Array.from({ length: 11 }, (_, i) => ({ dir: `/work/p${i}`, name: `p${i}`, days: i })) } }
+for (const surface of ['desktop', 'terminal', 'vscode', 'mobile'] as const) {
+  test(`a folder that only holds projects lists them, and one is read, on the ${surface}`, async ($, on) => {
+    const at = under(on, (s, r) => { make(s, r); s.here!.brand = null })
+    at.shelf = { here: { dir: '/work', name: 'work', brand: null, there: true }, brands: [], projects: [] }
+    at.found[''] = MANY
+    at.found['/work/p1'] = { found: { ...FOUND, from: 'p1', dir: '/work/p1' } }
+    at.found['/work/p2'] = { found: { ...FOUND, count: 0, families: [], logos: [], type: [], words: {} } }
+    await $.session.start({ cwd: '/work', surface, isInteractive: true })
+    const ui = await $.ui.mount({ ...PANEL, surface })
+    await ui.press({ key: 'tab-brands' })
+    expect(await ui.find({ type: 'Text', text: 'In the work folder' })).toBeDefined()
+    expect((await ui.find({ key: 'pick-p1' }))?.props.label).toMatch(/yesterday/)
+    expect(await ui.find({ key: 'pick-p8' })).toBeUndefined()
+    await ui.press({ key: 'all-projects' })
+    expect(await ui.find({ key: 'pick-p10' })).toBeDefined()
+    // One with nothing to read in it says so above the list, which stays as long as it was.
+    await ui.press({ key: 'pick-p2' })
+    expect(await ui.find({ type: 'Text', text: /nothing about a brand to read in p2/ })).toBeDefined()
+    expect(await ui.find({ key: 'pick-p10' })).toBeDefined()
+    // There is a way back from the one that was read.
+    await ui.press({ key: 'pick-p1' })
+    expect(await ui.find({ type: 'Text', text: /Found in the p1 project/ })).toBeDefined()
+    await ui.press({ key: 'others' })
+    expect(await ui.find({ type: 'Text', text: /nothing about a brand/ })).toBeUndefined()
+    // All of it can still be one brand.
+    at.found['/work'] = { found: { ...FOUND, from: 'work', name: 'Work', dir: '/work' } }
+    await ui.press({ key: 'as-one' })
+    expect(at.asked).toEqual({ _: ['find', '/work'], whole: true, json: true } as Sent)
+    expect(await ui.find({ type: 'Text', text: /Found in the work project/ })).toBeDefined()
+    await ui.press({ key: 'others' })
+    await ui.press({ key: 'pick-p1' })
+    if (surface === 'desktop') await ui.press({ key: 'bring' })
+    await ui.press({ key: 'keep-found' })
+    // The brand is that project's, not the one of the folder around it.
+    expect(at.sent).toHaveLength(1)
+    expect(at.sent[0]?.for).toBe('/work/p1')
+    expect(await ui.find({ key: 'shut' })).toBeDefined()
+    await ui.unmount()
+  })
+}
+
+test('the list of projects outlives a cancelled and a cut-off reading, and leaves when there is a brand', async ($, on) => {
+  const at = under(on, make)
+  at.shelf = { here: { dir: '/work', name: 'work', brand: null, there: true }, brands: [], projects: [] }
+  at.found[''] = MANY
+  at.found['/work/p1'] = { found: FOUND }
+  await $.session.start({ cwd: '/work', surface: 'desktop', isInteractive: true })
+  const ui = await $.ui.mount({ ...PANEL, surface: 'desktop' })
+  await ui.press({ key: 'tab-brands' })
+  let go = () => {}
+  at.wait = new Promise<void>((done) => { go = done })
+  const picking = ui.press({ key: 'pick-p1' })
+  for (let i = 0; i < 50 && (await ui.find({ key: 'pick-p1' })); i++) await Promise.resolve()
+  expect(await ui.find({ type: 'Text', text: /Reading p1/ })).toBeDefined()
+  await ui.press({ key: 'later' })
+  expect(await ui.find({ key: 'pick-p1' })).toBeDefined()
+  go()
+  await picking
+  expect(await ui.find({ key: 'bring' })).toBeUndefined()
+  // Claude has made a brand meanwhile: that is what the page is about now.
+  at.shelf.brands.push(TEA)
+  await $.tool.call({ tool: 'Bash', command: 'node /x/tools/tl.mjs brand new Tea' })
+  expect(await ui.find({ key: 'pick-p1' })).toBeUndefined()
+  expect(await ui.find({ key: 'open-tea' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('a list whose reading was cut off when the app closed is there again', async ($, on) => {
+  const at = under(on, make)
+  nothingYet(at)
+  let isOld = true
+  on('state.get', (_, e, next) => (isOld && e.key === 'reading' ? { value: { value: { what: 'p1', inside: MANY.inside, isPicked: true, keep: [], name: '' }, version: 0 } } as never : next(e)))
+  on('state.set', (_, e, next) => {
+    if (e.key === 'reading') isOld = false
+    return next(e)
+  })
+  await $.session.start({ cwd: '/work/shop', surface: 'desktop', isInteractive: true })
+  const ui = await $.ui.mount({ ...PANEL, surface: 'desktop' })
+  await ui.press({ key: 'tab-brands' })
+  expect(await ui.find({ key: 'pick-p1' })).toBeDefined()
+  expect(at.finds).toBe(0)
+  await ui.unmount()
+})
+
+test('every square of colour is the same size, dark or chosen', async ($, on) => {
+  const at = under(on, make)
+  nothingYet(at)
+  at.found[''] = { found: { ...FOUND, families: [{ name: 'Background', hex: '#0C0C0E', all: ['#0C0C0E', '#000000', '#FFFFFF', '#E5532D'], share: 100 }] } }
+  await $.session.start({ cwd: '/work/shop', surface: 'desktop', isInteractive: true })
+  const ui = await $.ui.mount({ ...PANEL, surface: 'desktop' })
+  await ui.press({ key: 'tab-brands' })
+  await ui.press({ key: 'keep-0-#E5532D' })
+  // The app makes a small box with a border bigger and round, so none has one.
+  const face = async (hex: string) => {
+    const b = JSON.parse(JSON.stringify(await ui.find({ key: `keep-0-${hex}` })))
+    expect(JSON.stringify(b)).not.toMatch(/borderStyle/)
+    const box = [b.children ?? b.props.children].flat()[0]
+    return [box.props.width, box.props.height, box.props.backgroundColor]
+  }
+  expect(await face('#FFFFFF')).toEqual([2.1, 1, '#FFFFFF'])
+  expect(await face('#000000')).toEqual([2.1, 1, '#3A3A40'])
+  expect(await face('#E5532D')).toEqual([2.1, 1, '#FF4A1C'])
+  await ui.unmount()
+})
 
 test('a reading that is put aside stays there, and can be asked for', async ($, on) => {
   const at = under(on, make)

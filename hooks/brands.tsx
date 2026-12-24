@@ -4,11 +4,11 @@
 import { atom, read, update } from 'claude-code'
 import type { ElementConstructor, EngineInterface, RenderNode, SvgProps } from 'claude-code'
 
-import type { Brand, Desk, Found, Project, Reading, Shelf } from '../types'
+import type { Brand, Desk, Found, Inside, Project, Reading, Shelf } from '../types'
 import { HAIR, INK, LINE, LIT, MUTED, NIGHT, ORANGE, contrast, folder, glass, newFolder, openFolder, palette, sample, threeGrounds } from './look'
 import type { Cover } from './look'
 import { openFile } from './open'
-import { readingPage } from './reading'
+import { chip, readingPage } from './reading'
 
 const FRESH: Desk = { sections: ['look'], colour: 0 }
 const desk = atom({ plugin: 'motiarc-throughline', key: 'desk' } as const, FRESH)
@@ -35,6 +35,7 @@ const WORDS = {
     merged: (a: string, b: string) => `${a} is now part of ${b}`, hid: (n: string) => `${n} is hidden`, took: (s: string) => `Taken out: ${s}`, now: (p: string, b: string) => `${p} uses ${b}`, back: 'Taken back', stale: 'This brand has just been changed elsewhere. Here is how it is now; press again if you still want to.', noTool: 'The brands could not be read. Throughline needs Node.js on this computer.', broken: 'brand.json in this folder cannot be read:',
     reading: (s: string) => `Reading ${s}…`, foundIn: (s: string) => `Found in the ${s} project`, foundOn: (s: string) => `Found on ${s}`, nColours: 'colours', broughtDown: (a: number, n: number) => `${a} colours, brought down to ${n}`, keepThis: (s: string) => `Keep ${s}`, leftOut: 'Only on warnings, left out', restOut: 'Other colours, left out',
     bringDown: (n: number) => `Bring it down to ${n}`, tapOne: 'Tap a small square to keep that one instead', keepAs: (s: string) => `Save as the ${s} brand`, saving: 'Saving…', wordsToo: 'What it says about itself comes along too, for you to check.', chooseAgain: 'Choose again', otherName: 'Another name', notNow: 'Not now',
+    inFolder: (s: string) => `In the ${s} folder`, nProjects: 'projects', whichOne: 'Each may be a brand of its own. Which one should be read?', ago: (n: number) => (n < 1 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`), showAll: (n: number) => `Show all ${n}`, asOne: 'Read the whole folder as one', others: 'Another project',
     noneHere: (s: string) => `${s} has no brand yet`, readHere: 'Read it from this project', nothing: (s: string) => `There is nothing about a brand to read in ${s}.`, startEmpty: (s: string) => `Start "${s}" empty`, taken: (s: string) => `There is a brand called ${s} already. Give this one another name.`, kept: (s: string) => `${s} is saved`,
     cant: { none: (s: string) => `No site answers at ${s}.`, offline: () => 'This computer is offline.', slow: (s: string) => `${s} took too long to answer.`, refused: (s: string) => `Nothing is running at ${s}.`, shut: (s: string) => `${s} does not let itself be read.` } as Record<string, (s: string) => string>,
     colour: (s: string) => s, typeUse: (s: string) => s,
@@ -55,6 +56,7 @@ const WORDS = {
     merged: (a: string, b: string) => `「${a}」已併入「${b}」`, hid: (n: string) => `「${n}」已隱藏`, took: (s: string) => `已移除：${s}`, now: (p: string, b: string) => `${p} 改用「${b}」`, back: '已復原', stale: '這個品牌剛剛在別處被改過。現在顯示的是最新內容，還要改的話請再按一次。', noTool: '讀不到品牌資料。這台電腦要裝 Node.js 才能用。', broken: '這個資料夾裡的 brand.json 讀不出來：',
     reading: (s: string) => `正在讀取 ${s}…`, foundIn: (s: string) => `在 ${s} 專案裡找到`, foundOn: (s: string) => `在 ${s} 上找到`, nColours: '種顏色', broughtDown: (a: number, n: number) => `${a} 種顏色，收成 ${n} 種`, keepThis: (s: string) => `留下 ${s}`, leftOut: '只出現在警告畫面，不放進來', restOut: '其他顏色，不放進來',
     bringDown: (n: number) => `收成 ${n} 種`, tapOne: '點一個小方塊，就改留那個顏色', keepAs: (s: string) => `存成「${s}」品牌`, saving: '儲存中…', wordsToo: '它對自己的介紹也會一起帶進來，等你確認。', chooseAgain: '重新選', otherName: '換個名稱', notNow: '先不要',
+    inFolder: (s: string) => `在 ${s} 資料夾裡`, nProjects: '個專案', whichOne: '每個專案可能是不同的品牌，要讀哪一個？', ago: (n: number) => (n < 1 ? '今天' : n === 1 ? '昨天' : `${n} 天前`), showAll: (n: number) => `顯示全部 ${n} 個`, asOne: '整個資料夾當成一個品牌讀', others: '換一個專案',
     noneHere: (s: string) => `${s} 還沒有品牌`, readHere: '從這個專案讀出來', nothing: (s: string) => `${s} 裡沒有可以讀的品牌資料。`, startEmpty: (s: string) => `直接建立空的「${s}」`, taken: (s: string) => `已經有叫「${s}」的品牌了，請換個名稱。`, kept: (s: string) => `「${s}」存好了`,
     cant: { none: (s: string) => `找不到 ${s} 這個網站。`, offline: () => '這台電腦沒有連上網路。', slow: (s: string) => `${s} 太久沒有回應。`, refused: (s: string) => `${s} 沒有東西在執行。`, shut: (s: string) => `${s} 不讓人讀取。` } as Record<string, (s: string) => string>,
     colour: (s: string) => s.replace(/^(Deep|Pale) (\w)/, (_, a: string, b: string) => (a === 'Deep' ? '深' : '淺') + b.toUpperCase()).replace(/[A-Z][a-z]+/, (w) => COLOUR_ZH[w] ?? w), typeUse: (s: string) => TYPE_ZH[s] ?? s,
@@ -64,8 +66,8 @@ type Words = (typeof WORDS)[keyof typeof WORDS]
 export const brandWords = (language: unknown): Words => WORDS[language === 'zh-Hant' ? 'zh-Hant' : 'en']
 
 // ── asking `tl brand` ──
-type Request = { _: string[]; brand?: string; rev?: string; step?: string; for?: string; sure?: unknown; guess?: unknown }
-type Answer = Shelf & { step?: string; error?: string; stale?: boolean; found?: Found | null; why?: string }
+type Request = { _: string[]; whole?: boolean; brand?: string; rev?: string; step?: string; for?: string; sure?: unknown; guess?: unknown }
+type Answer = Shelf & { step?: string; error?: string; stale?: boolean; found?: Found | null; inside?: Inside; why?: string }
 export async function ask($: EngineInterface, cwd: string, request: Request, timeoutMs = 30_000): Promise<Answer | undefined> {
   // The words travel as input, not as arguments: whatever the person types stays a value.
   const { stdout } = await $.process.run(['node', `${$.plugin.root}/tools/brand.mjs`, '-'], { stdin: JSON.stringify({ ...request, json: true }), timeoutMs, ...(cwd ? { cwd } : {}) }).catch(() => ({ stdout: '' }))
@@ -104,7 +106,9 @@ export async function show($: EngineInterface, a: Answer, L: Words) {
   await update($, shelf, () => keep(a))
   // Claude has given this project a brand meanwhile: what was about to become one is out of date.
   const r = await read($, reading)
-  if (r?.found?.dir && r.found.dir === a.here?.dir && a.here.brand && !was?.here?.brand) await update($, reading, () => null)
+  const isGiven = r?.found?.dir && r.found.dir === a.here?.dir && a.here.brand && !was?.here?.brand
+  // So is a list nobody has picked from, once there is a first brand to show.
+  if (isGiven || (r?.inside && !r.isPicked && was && !was.brands.length && a.brands.length)) await update($, reading, () => null)
 }
 
 export async function refresh($: EngineInterface, cwd: string, L: Words) {
@@ -130,24 +134,34 @@ export async function refreshSeen($: EngineInterface, cwd: string, L: Words) {
 // Only the newest reading counts: one that was put aside while it ran must not come back.
 let turn = 0, running = 0
 type Got = { isFound: boolean; isOld?: boolean; error?: string }
-async function readPlace($: EngineInterface, cwd: string, L: Words, place: string, label: string, isShown = true): Promise<Got> {
+async function readPlace($: EngineInterface, cwd: string, L: Words, place: string, label: string, isShown = true, { from, whole }: { from?: Reading; whole?: boolean } = {}): Promise<Got> {
   const mine = ++turn
   running = mine
-  if (isShown) await update($, reading, (): Reading => ({ what: label, keep: [], name: '' }))
+  // `from`: the list this one was picked from. It stays, for the way back.
+  const list = from?.inside ? { isWord: from.isWord, inside: from.inside, isAll: from.isAll } : undefined
+  if (isShown) await update($, reading, (): Reading => ({ what: label, keep: [], name: '', ...(list ? { ...list, isPicked: true } : {}) }))
   // It changes nothing, so it does not wait in line, and nothing waits for it. A website may take its time.
-  const a = await ask($, cwd, { _: ['find', ...(place ? [place] : [])] }, 90_000), f = a?.found
+  const a = await ask($, cwd, { _: ['find', ...(place ? [place] : [])], ...(whole ? { whole } : {}) }, 90_000), f = a?.found
   if (mine !== turn) return { isFound: false, isOld: true }
   running = 0
+  if (a?.inside) {
+    const inside = a.inside
+    await update($, reading, (): Reading => ({ what: label, isWord: list ? list.isWord : !isShown, inside, keep: [], name: '' }))
+    return { isFound: true }
+  }
   const isEmpty = !f || (!f.count && !f.logos.length && !f.type.length)
-  await update($, reading, (): Reading | null => (f && !isEmpty ? { what: label, isWord: !isShown, found: f, keep: f.families.map((x) => x.hex), name: f.name } : null))
-  if (!a) return { isFound: false, error: L.noTool }
-  if (a.error) return { isFound: false, error: (a.why && L.cant[a.why]?.(label)) || a.error }
-  return { isFound: !isEmpty, ...(f && isEmpty ? { error: L.nothing(label) } : {}) }
+  const error = !a ? L.noTool : a.error ? (a.why && L.cant[a.why]?.(label)) || a.error : f && isEmpty ? L.nothing(label) : undefined
+  await update($, reading, (): Reading | null =>
+    f && !isEmpty ? { what: label, isWord: !isShown, ...(list ? { ...list, isPicked: true } : {}), found: f, keep: f.families.map((x) => x.hex), name: f.name }
+      : list ? { what: from?.what ?? label, ...list, keep: [], name: '', error } : null)
+  return { isFound: !isEmpty, ...(error ? { error } : {}) }
 }
+const backToList = (r: Reading | null): Reading | null => (r?.inside ? { what: r.inside.name, isWord: r.isWord, inside: r.inside, isAll: r.isAll, keep: [], name: '' } : null)
 // The first time the page opens in a project, before there is any brand at all, it has read the project already.
 export async function firstLook($: EngineInterface, cwd: string, L: Words) {
   const r = await read($, reading)
   // The app was closed while something was being read: nobody is reading it any more.
+  if (r?.inside && !r.found && (!r.isPicked || !running)) return r.isPicked ? update($, reading, backToList) : undefined
   if (r && !r.found && !running) await update($, reading, () => null)
   else if (r) return
   const s = await read($, shelf), d = await read($, desk)
@@ -346,6 +360,8 @@ export async function brandsPage($: EngineInterface, { ui, night, columns, cwd, 
     const later = async () => {
       turn += 1
       running = 0
+      // One that was picked from a list and is still being read: only that is given up.
+      if (r.inside && r.isPicked && !f) return update($, reading, backToList)
       await update($, reading, () => null)
       await set({ isLater: true, adding: undefined, note: undefined })
     }
@@ -368,7 +384,7 @@ export async function brandsPage($: EngineInterface, { ui, night, columns, cwd, 
       await show($, a, L)
       await set({ ...FRESH, sections: ['logo', 'look', ...SECTIONS.filter((y) => waitsIn(made, y) > 0)], open: made.id, adding: undefined, note: { text: L.kept(made.name), step: a.step } })
     })
-    return readingPage(r, { ui, night, columns, L, marks, set: (change) => update($, reading, (y): Reading | null => (y ? { ...y, ...change } : y)), save, later, toHabits, ...(r.isWord ? { empty: async () => { await later(); await startEmpty(r.what) } } : {}) })
+    return readingPage(r, { ui, night, columns, L, marks, set: (change) => update($, reading, (y): Reading | null => (y ? { ...y, ...change } : y)), save, later, toHabits, pick: (dir, name, whole) => readPlace($, cwd, L, dir, name, true, { from: r, whole }), back: () => update($, reading, backToList), ...(r.isWord ? { empty: async () => { await later(); await startEmpty(r.what) } } : {}) })
   }
   if (!b) {
     // ── the shelf ──
@@ -552,7 +568,7 @@ export async function brandsPage($: EngineInterface, { ui, night, columns, cwd, 
               const label = `${night || i !== n ? '' : '● '}${x.name ?? ''} ${x.hex} ${x.share ?? 0} %`
               const press = async () => { await set({ colour: i, editing: undefined }) }
               return night ? (
-                <Box key={`swatch-${i}`}><Button key={`colour-${i}`} label={label} plain onPress={press}><Box width={(Math.max(1, x.share ?? 0) / whole) * (columns - 1.6 * b.colours.length) + 1.6} height={i === n ? 5 : 4} backgroundColor={isHex(x.hex) ? x.hex : LINE} {...(isHex(x.hex) && contrast(x.hex, NIGHT) < 1.1 ? { borderStyle: 'single' as const, borderColor: LINE } : {})} /></Button></Box>
+                <Box key={`swatch-${i}`}><Button key={`colour-${i}`} label={label} plain onPress={press}>{chip(Box, isHex(x.hex) ? x.hex : LINE, (Math.max(1, x.share ?? 0) / whole) * (columns - 1.6 * b.colours.length) + 1.6, i === n ? 5 : 4)}</Button></Box>
               ) : <Box key={`swatch-${i}`} gap={1}><Text {...(isHex(x.hex) ? { color: x.hex } : {})}>██</Text><Button key={`colour-${i}`} label={label} plain onPress={press} /></Box>
             })}
           </Box>
@@ -576,7 +592,7 @@ export async function brandsPage($: EngineInterface, { ui, night, columns, cwd, 
               {cur.near?.length ? (
                 <Box gap="sm" alignItems="center" flexWrap="wrap">
                   <Text size="footnote" {...faint}>{L.near}</Text>
-                  {cur.near.filter(isHex).slice(0, 6).map((hex) => (night ? <Button key={`near-${hex}`} label={hex} plain onPress={async () => { await setHex(hex) }}><Box width={2.6} height={1.1} backgroundColor={hex} /></Button> : <Button key={`near-${hex}`} label={hex} onPress={async () => { await setHex(hex) }} />))}
+                  {cur.near.filter(isHex).slice(0, 6).map((hex) => (night ? <Button key={`near-${hex}`} label={hex} plain onPress={async () => { await setHex(hex) }}>{chip(Box, hex, 2.6, 1.1)}</Button> : <Button key={`near-${hex}`} label={hex} onPress={async () => { await setHex(hex) }} />))}
                 </Box>
               ) : null}
             </Box>
