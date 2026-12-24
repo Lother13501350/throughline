@@ -14,14 +14,14 @@ const PROJECTS = path.join(BRANDS, 'projects.json'), UNDO = path.join(BRANDS, 'u
 const FORMAT = 1, STEPS_BACK = 20, MOST_COLOURS = 24;
 export const WORDS = ['name', 'kind', 'say', 'what', 'who', 'apart', 'line', 'tone', 'narrator'];
 // each list: the keys an entry may have, first the one it cannot do without
-export const LISTS = { logos: ['file', 'use'], colours: ['hex', 'name', 'share', 'near'], type: ['family', 'use', 'weight', 'file'], facts: ['text', 'until', 'source'], materials: ['file', 'what', 'source'], films: ['name', 'idea', 'colours', 'handoff', 'length', 'date', 'folder'], rules: ['text'] };
+export const LISTS = { logos: ['file', 'use'], colours: ['hex', 'name', 'share', 'near'], type: ['family', 'use', 'weight', 'file'], facts: ['text', 'until', 'source'], materials: ['file', 'what', 'source'], films: ['name', 'idea', 'colours', 'handoff', 'length', 'date', 'folder', 'id'], rules: ['text'] };
 const DIRS = { logos: 'logo', type: 'fonts', materials: 'materials' };
 const ALSO = { logo: 'logos', color: 'colours', colors: 'colours', colour: 'colours', font: 'type', fonts: 'type', fact: 'facts', material: 'materials', film: 'films', rule: 'rules', steps: 'flow' };
 export const listName = (s) => ALSO[s] ?? s;
 
 export const stop = (message) => { throw Object.assign(Error(message), { plain: true }); };
 const isMap = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
-const text = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
+export const text = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 const fold = (s) => text(s).normalize('NFKC').toLowerCase();
 const same = (a, b) => fold(a) === fold(b);
 const hash = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);
@@ -40,7 +40,7 @@ export const ids = () => { try { return fs.readdirSync(BRANDS, { withFileTypes: 
 // "#FF4A1C" for a colour, { text } for a rule: a person writing the file by hand may leave the braces out
 const entryOf = (k, x) => (typeof x === 'string' ? { [LISTS[k][0]]: x } : x);
 // how an entry, or a word, is remembered once the person took it out
-const mark = (k, x) => `${k}:${x.file ?? x.hex ?? (k === 'films' ? x.folder : undefined) ?? fold(x[LISTS[k][0]])}`, markWord = (k, v) => `${k}:${fold([v].flat().join(' > '))}`;
+const mark = (k, x) => `${k}:${x.file ?? x.hex ?? (k === 'films' ? x.id ?? x.folder : undefined) ?? fold(x[LISTS[k][0]])}`, markWord = (k, v) => `${k}:${fold([v].flat().join(' > '))}`;
 
 export function load(id) {
   const file = fileOf(id), b = json(file); if (b === null) return stop(`there is no brand "${id}"`);
@@ -48,7 +48,7 @@ export function load(id) {
   if (b.v > FORMAT) stop(`${file} was written by a newer Throughline. Update this one first: tl update`);
   for (const k of Object.keys(LISTS)) { if (b[k] !== undefined && !Array.isArray(b[k])) stop(`${file}: "${k}" should be a list`); b[k] = (b[k] ?? []).map((x) => entryOf(k, x)).filter(isMap); }
   for (const k of ['flow', 'check', 'gone']) { if (b[k] !== undefined && !Array.isArray(b[k])) stop(`${file}: "${k}" should be a list`); b[k] = (b[k] ?? []).map(text).filter(Boolean); }
-  for (const k of WORDS) b[k] = text(b[k]); b.name ||= id; for (const c of b.colours) c.hex = hex(c.hex) ?? text(c.hex); tidyColours(b);
+  for (const k of WORDS) b[k] = text(b[k]); for (const f of b.facts) f.text = text(f.text); b.name ||= id; for (const c of b.colours) c.hex = hex(c.hex) ?? text(c.hex); tidyColours(b);
   for (const [k, dir] of Object.entries(DIRS)) { const listed = new Set(b[k].map((x) => x.file)); let L = []; try { L = fs.readdirSync(path.join(folder(id), dir), { withFileTypes: true }); } catch { /* no such folder yet */ }
     for (const { name } of L.filter((e) => e.isFile() && !/^(\.|thumbs\.db$|desktop\.ini$)/i.test(e.name)).sort((x, y) => (x.name < y.name ? -1 : 1))) { const f = `${dir}/${name}`, called = path.parse(name).name; if (!listed.has(f) && !b.gone.includes(`${k}:${f}`)) b[k].push(k === 'type' ? { family: called, file: f } : k === 'logos' ? { file: f, use: called } : { file: f, what: called }); } }
   return b;
@@ -172,7 +172,7 @@ function bring(id, k, src, base, at) {
   for (let n = 1; ; n++) { const called = (n > 1 ? `${name}-${n}` : name) + p.ext, f = path.join(to, called); if (!fs.existsSync(f)) { copies.push(f); fs.copyFileSync(from, f); } else if (!equalFiles(from, f)) continue; return `${DIRS[k]}/${called}`; }
 }
 // is it the same thing, told again?
-const twin = { logos: (a, b) => a.file === b.file || (!!a.use && same(a.use, b.use)), colours: (a, b) => a.hex === b.hex || (!!a.name && same(a.name, b.name)), type: (a, b) => (a.use && b.use ? same(a.use, b.use) : same(a.family, b.family)), facts: (a, b) => same(a.text, b.text), materials: (a, b) => a.file === b.file, films: (a, b) => (a.folder && b.folder ? a.folder === b.folder : same(a.name, b.name) && (!a.date || !b.date || a.date === b.date)), rules: (a, b) => same(a.text, b.text) };
+const twin = { logos: (a, b) => a.file === b.file || (!!a.use && same(a.use, b.use)), colours: (a, b) => a.hex === b.hex || (!!a.name && same(a.name, b.name)), type: (a, b) => (a.use && b.use ? same(a.use, b.use) : same(a.family, b.family)), facts: (a, b) => same(a.text, b.text), materials: (a, b) => a.file === b.file, films: (a, b) => (a.id && b.id ? a.id === b.id : a.folder && b.folder ? a.folder === b.folder : same(a.name, b.name) && (!a.date || !b.date || a.date === b.date)), rules: (a, b) => same(a.text, b.text) };
 const bare = ({ check, ...x }) => x;
 export const label = (x) => x.text ?? x.name ?? x.use ?? x.what ?? x.family ?? x.file ?? x.hex;
 
@@ -191,10 +191,10 @@ function put(id, b, data, base, sure) {
     if (!sure && (b.gone.includes(again) || (has && !waits))) { if (say(b[k]) !== say(v)) kept.push(`${k}: ${has ? say(b[k]) : '(empty)'}   not: ${say(v)}`); continue; }
     b[k] = v; b.check = b.check.filter((x) => x !== k); b.gone = b.gone.filter((g) => g !== again); if (!sure) b.check.push(k); }
   for (const [k, L] of Object.entries(lists)) for (const e of L) { const at = `${k} "${label(e)}"`; if (e.file) e.file = bring(id, k, e.file, base, at);
-    const sameHex = k === 'colours' ? b.colours.findIndex((c) => c.hex === e.hex) : -1, i = sameHex >= 0 ? sameHex : b[k].findIndex((x) => twin[k](x, e)), was = b[k][i], again = mark(k, e);
+    const sameHex = k === 'colours' ? b.colours.findIndex((c) => c.hex === e.hex) : -1, i = sameHex >= 0 ? sameHex : b[k].findIndex((x) => twin[k](x, e)), was = b[k][i], again = mark(k, e), byName = k === 'films' ? mark(k, { name: e.name }) : again;
     if (k === 'colours' && e.name && b.colours.some((c, j) => j !== i && same(c.name, e.name))) { if (sure) stop(`Another colour is called "${e.name}" already.`); delete e.name; }
-    if (sure) { b.gone = b.gone.filter((g) => g !== again); if (was) b[k][i] = { ...bare(was), ...e }; else b[k].push(e); continue; }
-    if (b.gone.includes(again)) { kept.push(`${at}: was taken out before, and stays out`); continue; }
+    if (sure) { b.gone = b.gone.filter((g) => g !== again && g !== byName); if (was) b[k][i] = { ...bare(was), ...e }; else b[k].push(e); continue; }
+    if (b.gone.includes(again) || b.gone.includes(byName)) { kept.push(`${at}: was taken out before, and stays out`); continue; }
     if (!was) { b[k].push({ ...e, check: true }); continue; } if (was.check) { b[k][i] = { ...was, ...e }; continue; }
     // confirmed before: only what changes nothing the person can see is added
     for (const n of ['near', 'source', 'file']) if (was[n] === undefined && e[n] !== undefined) was[n] = e[n];
@@ -245,11 +245,19 @@ export function drop(id, places) {
 // ── brands and projects ──
 export const use = (id, dir) => change(id ? `${nameOf(id)}: used by ${path.basename(dir)}` : `${path.basename(dir)}: uses no brand`, (write) => { const { [dir]: _, ...rest } = projects(); write(PROJECTS, id ? { ...rest, [dir]: id } : rest); });
 // a film with a brand of its own, whatever its project uses; kept in the film, so it is not among the steps back
-export function useInFilm(id, film) {
-  const [f, t, { brand, ...rest }] = filmJson(film), want = id ? { brand: id, ...rest } : rest, pad = /^\s*\{\s*\n([ \t]+)/.exec(t)?.[1] ?? ' '; if ((brand ?? null) === id) return;
-  // its own line at the top; the rest of the file keeps the shape it was written in
-  const bare = t.replace(/^(\s*\{)\s*"brand"\s*:\s*(?:"(?:[^"\\]|\\.)*"|[^,}\]"]*)\s*(?:,|(?=\}))/, '$1'), next = id ? bare.replace('{', () => `{\n${pad}"brand": ${JSON.stringify(id)}${Object.keys(rest).length ? ',' : '\n'}`) : bare;
-  let ok = false; try { ok = JSON.stringify(JSON.parse(next)) === JSON.stringify(want); } catch { /* written in another shape */ } store(f, ok ? next : JSON.stringify(want, null, pad) + '\n');
+export const useInFilm = (id, film) => inFilm(film, { brand: id });
+// "brand" and "id" stand at the top of film.json; the rest of the file keeps the shape it was written in
+export function inFilm(film, change) {
+  const [f, t, { brand, id, ...rest }] = filmJson(film), was = { brand, id }, head = Object.fromEntries(Object.entries({ ...was, ...change }).filter(([, v]) => v ?? false)), want = { ...head, ...rest }; if (['brand', 'id'].every((k) => (was[k] ?? null) === (head[k] ?? null))) return;
+  const pad = /^\s*\{\s*\n([ \t]+)/.exec(t)?.[1] ?? ' ', nl = /\r\n/.test(t) ? '\r\n' : '\n', H = Object.entries(head).map(([k, v]) => `${nl}${pad}${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(',');
+  let bare = t; for (let old; old !== bare;) { old = bare; bare = bare.replace(/^(\s*\{)\s*"(?:brand|id)"\s*:\s*(?:"(?:[^"\\]|\\.)*"|[^,}\]"]*)\s*(?:,|(?=\}))/, '$1'); }
+  const next = H ? bare.replace('{', () => `{${H}${Object.keys(rest).length ? ',' : nl}`) : bare; let ok = false; try { ok = JSON.stringify(JSON.parse(next)) === JSON.stringify(want); } catch { /* written in another shape */ } store(f, ok ? next : JSON.stringify(want, null, pad) + '\n');
+}
+// A film's own mark. It travels with the folder, so a film that was moved is known again; a copy beside the film it was made
+// from is another film and gets another mark.
+export function filmId(film, b) {
+  const idIn = (dir) => { try { return filmJson(dir)[2].id; } catch { return undefined; } }, id = filmJson(film)[2].id; if (typeof id === 'string' && id && !b.films.some((x) => x.id === id && x.folder && x.folder !== film && idIn(x.folder) === id)) return id;
+  const made = crypto.randomBytes(5).toString('hex'); inFilm(film, { id: made }); return made;
 }
 export const hide = (id, on) => edit(id, `${nameOf(id)}: ${on ? 'hidden' : 'brought back'}`, (b) => { b.hidden = on; if (!on) b.into = ''; });
 // What a has and b does not goes into b, and a is put away. Where both have something b's stays, unless only a's is confirmed.
