@@ -43,7 +43,10 @@ const entryOf = (k, x) => (typeof x === 'string' ? { [LISTS[k][0]]: x } : x);
 const mark = (k, x) => `${k}:${x.file ?? x.hex ?? (k === 'films' ? x.id ?? x.folder : undefined) ?? fold(x[LISTS[k][0]])}`, markWord = (k, v) => `${k}:${fold([v].flat().join(' > '))}`;
 
 export function load(id) {
-  const file = fileOf(id), b = json(file); if (b === null) return stop(`there is no brand "${id}"`);
+  const file = fileOf(id), b = json(file); return b === null ? stop(`there is no brand "${id}"`) : whole(id, b, file);
+}
+// brand.json with everything it left out, and with the files that lie in its folders
+function whole(id, b, file) {
   if (!isMap(b)) stop(`${file} is not a brand`);
   if (b.v > FORMAT) stop(`${file} was written by a newer Throughline. Update this one first: tl update`);
   for (const k of Object.keys(LISTS)) { if (b[k] !== undefined && !Array.isArray(b[k])) stop(`${file}: "${k}" should be a list`); b[k] = (b[k] ?? []).map((x) => entryOf(k, x)).filter(isMap); }
@@ -136,9 +139,10 @@ export function undo(id, dirs = [], key) {
     for (const s of last.files) if (hash(readText(at(s.file)) ?? '') !== s.after) stop(`Not taken back: ${at(s.file)} has been changed since "${last.what}".`);
     // nothing is thrown away: what this step had brought in goes to .taken-back
     const away = (rel) => { const to = path.join(TAKEN, String(Date.now()), rel); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.renameSync(at(rel), to); };
-    for (const f of last.copies ?? []) if (fs.existsSync(at(f))) away(f); for (const s of last.files) store(at(s.file), s.before);
+    const made = last.files.filter((s) => s.before === null && s.file.endsWith('/brand.json')).map((s) => path.dirname(s.file)); // a brand this step made goes whole, with what was copied into it
+    for (const f of last.copies ?? []) if (!made.some((d) => f.startsWith(d + '/')) && fs.existsSync(at(f))) away(f); for (const s of last.files) store(at(s.file), s.before);
     for (const [d, [before]] of Object.entries(last.dirs ?? {})) if (before) P[d] = before; else delete P[d]; if (Object.keys(last.dirs ?? {}).length) store(PROJECTS, pretty(P));
-    for (const s of last.files) if (s.before === null && s.file.endsWith('/brand.json')) away(path.dirname(s.file));
+    made.forEach(away);
     store(UNDO, pretty(past.filter((_, i) => i !== n))); return last.what; });
 }
 
@@ -207,10 +211,13 @@ function put(id, b, data, base, sure) {
   if (b.colours.length > MOST_COLOURS) stop(`${b.colours.length} colours are too many: keep the ones that fill the screen, ${MOST_COLOURS} at most`); tidyColours(b); return { kept, out };
 }
 
-// a new brand; dir: the project that uses it from now on
-export function create(name, dir) {
+// a new brand; dir: the project that uses it from now on. It may begin with what the person has seen and kept (sure) and with
+// what was read and waits for them (guess): one step, so that taking it back takes back all of it.
+export function create(name, dir, { sure, guess, base = '.' } = {}) {
   return change(`${text(name)}: made`, (write) => { if (!text(name)) stop('A brand needs a name.'); const taken = called(name); if (taken) stop(`There is a brand "${nameOf(taken)}" already.`);
-    let id = slug(name); for (let n = 2; fs.existsSync(folder(id)); n++) id = `${slug(name)}-${n}`; write(fileOf(id), saved({ name: text(name) })); if (dir) write(PROJECTS, { ...projects(), [dir]: id }); return id; });
+    let id = slug(name); for (let n = 2; fs.existsSync(folder(id)); n++) id = `${slug(name)}-${n}`; const b = whole(id, { name: text(name) }, fileOf(id));
+    try { if (sure) put(id, b, sure, base, true); if (guess) put(id, b, guess, base, false); } catch (e) { fs.rmSync(folder(id), { recursive: true, force: true }); throw e; }
+    settle(id, b, []); write(fileOf(id), saved(b)); if (dir) write(PROJECTS, { ...projects(), [dir]: id }); return id; });
 }
 export const give = (id, data, base, sure) => edit(id, `${nameOf(id)}: ${sure ? 'added to' : 'read'} ${Object.keys(data ?? {}).join(' ')}`, (b) => put(id, b, data, base, sure));
 

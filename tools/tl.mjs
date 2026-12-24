@@ -4,7 +4,7 @@ import fs from 'node:fs'; import path from 'node:path'; import { spawnSync } fro
 const N = 'node', P = 'python', C = {
   setup: [N, 'setup.mjs', 'install what the tools need (once per computer)'], doctor: [N, 'doctor.mjs', 'check this computer, say what is missing'], selftest: [N, 'selftest.mjs', 'make a 4-second test film with every tool'],
   update: [N, 'update.mjs', '[--now]  is there a newer version? --now installs it'],
-  brand: [N, 'brand.mjs', '[new|set|add|confirm|...]  what every film for this brand starts from'],
+  brand: [N, 'brand.mjs', '[find|new|set|add|confirm|...]  what every film for this brand starts from'],
   new: [N, 'new.mjs', '<folder> ["Title"]  start a film folder'],
   posters: [P, 'posters.py', '<out.jpg> <id/name> ...  thumbnails of Pexels videos on one sheet'], look: [P, 'look.py', '<out.jpg> <video> ...  ten moments of each video'],
   clips: [P, 'clips.py', '[name ...] [--final]  footage in film.json -> cut-out frames'], track: [P, 'track.py', '<clip> <spec.json>  follow one object through a clip'],

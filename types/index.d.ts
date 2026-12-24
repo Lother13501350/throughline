@@ -62,6 +62,24 @@ export type Brand = {
 }
 export type Project = { dir: string; name: string; brand: string | null; there: boolean }
 export type Shelf = { here: Project | null; brands: Brand[]; projects: Project[] }
+// What `tl brand find` read out of a project or a website. `all`: the colours that look like the one it would keep.
+export type Found = {
+  from: string
+  name: string
+  // the project's folder, or the site's address
+  dir?: string
+  address?: string
+  count: number
+  families: { name: string; hex: string; all: string[]; share: number }[]
+  // colours that stay out: those only on warnings, and those that look like none of the few
+  left: string[]
+  rest: string[]
+  logos: { file: string; use: string }[]
+  type: { family: string; use: string; weight?: string; file?: string }[]
+  words: { what?: string; line?: string }
+}
+// A reading the person has not kept yet: what is being read, what was found, the colour they keep of each family, and the name.
+export type Reading = { what: string; isWord?: boolean; found?: Found; keep: string[]; name: string; isDone?: boolean; isNaming?: boolean; isSaving?: boolean; error?: string }
 // What is open on the brands page.
 export type Desk = {
   open?: string
@@ -76,6 +94,8 @@ export type Desk = {
   picking?: string
   merging?: boolean
   adding?: boolean
+  // the person has put the reading of this project aside
+  isLater?: boolean
   hidden?: boolean
   // what just happened, the step that takes it back, and the place it belongs to
   note?: { text: string; step?: string; isBad?: boolean; place?: string }
@@ -83,6 +103,6 @@ export type Desk = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'motiarc-throughline': { run: Run; busy: boolean; tab: Tab; desk: Desk; shelf: Shelf | null }
+    'motiarc-throughline': { run: Run; busy: boolean; tab: Tab; desk: Desk; shelf: Shelf | null; reading: Reading | null }
   }
 }

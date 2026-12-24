@@ -4,7 +4,7 @@
 
 If the film has a `docs/00_brand.md`, begin there. What it lists as confirmed is the person's word: build on it, and spend the research on what is missing and on what may have changed. Where the product's pages say something else today, tell the person; do not decide it for them. Leads under "Not confirmed" are worth checking first. Do not repeat the idea, the colours or the handoff of the earlier films it names.
 
-When the research is done, hand what you found to the brand, with files by their path, and let it wait for the person: `TL brand read work/found.json`. Every key may be left out:
+`TL brand find <address or folder>` is a quick first look at logo, colours and typefaces; check it against the pages themselves. When the research is done, hand what you found to the brand, with files by their path, and let it wait for the person: `TL brand read work/found.json`. Every key may be left out:
 
 ```json
 {
