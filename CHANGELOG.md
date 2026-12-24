@@ -13,6 +13,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
   merged, and a film can have another brand than its project.
 - A film starts from its brand. `tl new` writes `docs/00_brand.md`: what the film may use, what is not confirmed, what has
   ended, and what the earlier films did; logo and fonts are copied into the film. `tl brand brief` writes it anew.
+- **Settings** in the side panel: every brand as a folder that opens. Read and change its seven parts, confirm what Claude
+  filled in, choose which brand each project uses, merge and hide brands, and undo. The page follows what Claude changes
+  meanwhile; a press on something that has changed since is told and not carried out.
 - `tl final` does not start while the film was planned with a fact that has ended or was corrected since. Once the film is
   finished it writes it into the brand; `tl brand record` adds its idea, colours and handoff.
 

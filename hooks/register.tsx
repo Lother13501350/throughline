@@ -1,17 +1,20 @@
 // The button above the prompt: one press asks Claude to make a film of the project the
 // session is in, and the row then follows the skill's eleven steps from what Claude does
 // (the tl commands it runs, the film documents it writes), up to the preview and the film.
-// A side panel shows the same film larger: its latest frame and all eleven steps.
+// A side panel shows the same film larger: its latest frame and all eleven steps. Its second page holds the brands.
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderNode } from 'claude-code'
 
-import type { Frame, Run } from '../types'
+import type { Frame, Run, Tab } from '../types'
+import { brandWords, brandsPage, refresh, refreshSeen } from './brands'
+import { openFile } from './open'
 import { INK, LINE, MUTED, NIGHT, ORANGE, ORANGE_LIT, PANEL_ICON, PLAY, REC, clock, code, emptyFrame, mark, ruler, rulerText } from './look'
 
 const IDLE: Run = { phase: 'idle', step: 0, since: 0, conceptWrites: 0 }
 const run = atom({ plugin: 'motiarc-throughline', key: 'run' } as const, IDLE)
 // Whether a turn of the main conversation is running: the panel is not told, the row is.
 const busy = atom({ plugin: 'motiarc-throughline', key: 'busy' } as const, false)
+const tab = atom({ plugin: 'motiarc-throughline', key: 'tab' } as const, 'film' as Tab)
 const PANEL = 'film'
 
 const WORDS = {
@@ -38,6 +41,8 @@ const WORDS = {
     openFilm: 'Open film',
     another: 'Make another',
     panel: 'Steps',
+    film: 'Make',
+    settings: 'Settings',
     noFrame: 'No frame yet',
     frame: 'The latest frame of the film',
     about: 'One press: Claude reads the project, finds the idea, makes every shot, and stops at a preview for you.',
@@ -71,6 +76,8 @@ const WORDS = {
     openFilm: '打開影片',
     another: '再做一部',
     panel: '步驟',
+    film: '製作',
+    settings: '設定',
     noFrame: '還沒有畫面',
     frame: '影片最新的一格畫面',
     about: '按一下，Claude 會讀這個專案、想出構想、做好每個鏡頭，做到預覽就停下來等你。',
@@ -182,6 +189,7 @@ async function stop($: EngineInterface, turnId: string | undefined) {
 
 async function togglePanel($: EngineInterface, surface: string) {
   if ((await $.ui.panes()).some((p) => p.id === PANEL && p.isPlaced)) return $.ui.close({ id: PANEL })
+  await update($, tab, (): Tab => 'film')
   await $.ui.open({ id: PANEL, title: 'Throughline', columns: 34, ...(surface === 'desktop' ? { backgroundColor: NIGHT } : {}) })
 }
 
@@ -292,16 +300,9 @@ async function openPreview($: EngineInterface, surface: string, file: string | u
   return openFile($, file, missing)
 }
 
-// Opens a file with the computer's own app for it.
-async function openFile($: EngineInterface, file: string | undefined, missing: string) {
-  if (!file || !(await $.fs.exists(file).catch(() => false))) return $.ui.toast(missing)
-  const { platform } = await $.session.info()
-  const argv = platform === 'macos' ? ['open', file] : platform === 'windows' ? ['cmd', '/c', 'start', '', file] : platform === 'wsl' ? ['wslview', file] : ['xdg-open', file]
-  await $.process.run(argv).catch(() => $.ui.toast(file))
-}
-
 export const register: Register = (on, options) => {
   const L = WORDS[options?.language === 'zh-Hant' ? 'zh-Hant' : 'en']
+  const B = brandWords(options?.language)
   let cwd = ''
   let turnId: string | undefined
 
@@ -337,6 +338,8 @@ export const register: Register = (on, options) => {
       if (step) await advance($, step, undefined, false, startsFilm(e.command))
       const result = await next(e)
       await seeFrame($, cwd)
+      // These change a brand's folder, which the panel may be showing.
+      if (tlCommands(e.command).some((c) => c === 'brand' || c === 'new' || c === 'final')) await refreshSeen($, cwd)
       return result
     }
     if ((e.tool === 'Write' || e.tool === 'Edit') && typeof e.file_path === 'string') {
@@ -356,6 +359,7 @@ export const register: Register = (on, options) => {
     const result = await next(e)
     if (e.agentId !== undefined) return result
     await update($, busy, () => false)
+    if ((await read($, tab)) === 'brands') await refreshSeen($, cwd)
     await seeFrame($, cwd)
     const r = await read($, run)
     if (r.phase !== 'working' || r.asked || r.step < 10) return result
@@ -503,7 +507,7 @@ export const register: Register = (on, options) => {
 
   on('ui.render', { component: 'Pane', requestId: PANEL }, async ($, e) => {
     const r = await read($, run)
-    const { Box, Text, Button, Image } = $.ui.resolve(e)
+    const { Box, Text, Button, Image, Input } = $.ui.resolve(e)
     const Svg = e.surface === 'terminal' ? undefined : $.ui.resolve(e).Svg
     const night = e.surface === 'desktop'
     const ink = night ? { color: INK } : {}
@@ -527,12 +531,40 @@ export const register: Register = (on, options) => {
     const columns = Math.max(16, Math.min(e.props.bodyColumns - (night ? 4 : 0), 48))
     // A terminal cell is about twice as tall as wide, an app's row a little more than that.
     const rows = Math.round(columns * (e.surface === 'terminal' ? 0.28 : 0.23))
+    const page = await read($, tab)
+    const turnTo = (to: typeof page, label: string) => {
+      const press = async () => {
+        if (to === 'brands') await refresh($, cwd, B)
+        await update($, tab, () => to)
+      }
+      return night ? (
+        <Button key={`tab-${to}`} label={label} plain onPress={press}>
+          <Box flexDirection="column" gap={0.2}>
+            <Text size="footnote" weight="semibold" color={page === to ? INK : MUTED}>{label}</Text>
+            <Box height={0.12} width="100%" backgroundColor={page === to ? ORANGE : NIGHT} />
+          </Box>
+        </Button>
+      ) : <Button key={`tab-${to}`} label={page === to ? `● ${label}` : label} plain onPress={press} />
+    }
+    const head = (
+      <Box gap="sm" alignItems="center" {...(night ? { width: columns } : {})}>
+        {Svg && <Svg source={mark(isMarkLive, night ? NIGHT : undefined)} alt="" width={18} height={18} isInteractive={isMarkLive} />}
+        <Text mono weight="medium" size="footnote" {...ink}>THROUGHLINE</Text>
+        <Box flexGrow={1} />
+        <Box gap={night ? 'md' : 1}>{turnTo('film', L.film)}{turnTo('brands', L.settings)}</Box>
+      </Box>
+    )
+    if (page === 'brands') {
+      return (
+        <Box flexDirection="column" gap={night ? 'md' : 1} {...(night ? { padding: 'md' as const } : {})} {...ground}>
+          {head}
+          {await brandsPage($, { ui: { Box, Text, Button, Image, Input, Svg }, night, columns, cwd, L: B })}
+        </Box>
+      )
+    }
     return (
       <Box flexDirection="column" gap={night ? 'md' : 1} {...(night ? { padding: 'md' as const } : {})} {...ground}>
-        <Box gap="sm" alignItems="center">
-          {Svg && <Svg source={mark(isMarkLive, night ? NIGHT : undefined)} alt="" width={18} height={18} isInteractive={isMarkLive} />}
-          <Text mono weight="medium" size="footnote" {...ink}>THROUGHLINE</Text>
-        </Box>
+        {head}
         {png ? (
           <Box position="relative">
             <Image key="frame" source={{ png }} columns={columns} rows={rows} alt={L.frame} />

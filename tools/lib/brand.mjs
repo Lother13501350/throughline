@@ -108,14 +108,19 @@ function locked(fn) {
 }
 const store = (file, t) => { if (t === null) return fs.rmSync(file, { force: true }); fs.mkdirSync(path.dirname(file), { recursive: true }); const part = `${file}.${process.pid}.part`; fs.writeFileSync(part, t); fs.renameSync(part, file); };
 let copies = []; // files copied into brands by the change that is under way
+// what a brand holds, as one short word: places are numbered, so the panel says which state it saw when it names one
+export const rev = (id) => hash(JSON.stringify(load(id)));
+let seen, step; // the state a change expects to find, and the name of the step it became
+export const expect = (id, was) => { seen = { id, was }; };
+export const lastStep = () => step;
 // fn(write) says what the files should hold. They are written at the end, all or none, and can be taken back in one step.
 function change(what, fn) {
-  return locked(() => { const next = new Map(); copies = []; let out; try { out = fn((file, value) => next.set(file, pretty(value))); } catch (e) { for (const f of copies) fs.rmSync(f, { force: true }); throw e; }
+  return locked(() => { if (seen && rev(seen.id) !== seen.was) throw Object.assign(Error(`${nameOf(seen.id)} has been changed since. Look again.`), { plain: true, stale: true }); const next = new Map(); copies = []; let out; try { out = fn((file, value) => next.set(file, pretty(value))); } catch (e) { for (const f of copies) fs.rmSync(f, { force: true }); throw e; }
     // projects.json is shared by every project, so a step back remembers only the folders that it changed
     const were = projects(), are = next.has(PROJECTS) ? JSON.parse(next.get(PROJECTS)) : were, dirs = Object.fromEntries([...new Set([...Object.keys(were), ...Object.keys(are)])].filter((d) => were[d] !== are[d]).map((d) => [d, [were[d] ?? null, are[d] ?? null]]));
     const changed = [...next].map(([file, after]) => ({ file, before: readText(file), after })).filter((s) => s.before !== s.after); for (const s of changed) store(s.file, s.after);
     if (changed.length) { const rel = (f) => slashes(path.relative(BRANDS, f)); let past = []; try { past = json(UNDO) ?? []; } catch { /* a damaged list of steps back must not stop the work */ }
-      store(UNDO, pretty([...(Array.isArray(past) ? past : []), { what, files: changed.filter((s) => s.file !== PROJECTS).map((s) => ({ file: rel(s.file), before: s.before, after: hash(s.after) })), dirs, copies: copies.map(rel) }].slice(-STEPS_BACK))); }
+      store(UNDO, pretty([...(Array.isArray(past) ? past : []), { what, key: step = crypto.randomBytes(5).toString('hex'), files: changed.filter((s) => s.file !== PROJECTS).map((s) => ({ file: rel(s.file), before: s.before, after: hash(s.after) })), dirs, copies: copies.map(rel) }].slice(-STEPS_BACK))); }
     return out; });
 }
 // one brand: a file that was listed and no longer is stays in its folder, and must not count again by lying there
@@ -124,9 +129,9 @@ function settle(id, b, had) { const now = files(b), listed = new Set(now.map((f)
   // what was copied in and then lost against what the person has must not lie there as if they had dropped it in
   copies = copies.filter((f) => { if (!f.startsWith(folder(id) + path.sep) || listed.has(f)) return true; fs.rmSync(f, { force: true }); return false; });
   b.gone = [...new Set([...b.gone, ...had.filter((f) => !now.includes(f))])].filter((f) => !now.includes(f)); }
-// The newest change to this brand or this project; without either, the newest of all.
-export function undo(id, dirs = []) {
-  return locked(() => { const past = json(UNDO) ?? [], at = (f) => path.join(BRANDS, f), n = past.findLastIndex((s) => !id || s.files.some((f) => f.file === `${id}/brand.json`) || dirs.some((d) => d in (s.dirs ?? {}))), last = past[n], P = projects(); if (!last) stop(`There is nothing to take back${id ? ` for ${nameOf(id)}` : ''}.`);
+// The newest change to this brand or this project; without either, the newest of all. With a key, that step and no other.
+export function undo(id, dirs = [], key) {
+  return locked(() => { const past = json(UNDO) ?? [], at = (f) => path.join(BRANDS, f), n = past.findLastIndex((s) => key ? s.key === key : !id || s.files.some((f) => f.file === `${id}/brand.json`) || dirs.some((d) => d in (s.dirs ?? {}))), last = past[n], P = projects(); if (!last) stop(`There is nothing to take back${id ? ` for ${nameOf(id)}` : ''}.`);
     for (const [d, [, after]] of Object.entries(last.dirs ?? {})) if ((P[d] ?? null) !== after) stop(`Not taken back: ${d} uses another brand since "${last.what}".`);
     for (const s of last.files) if (hash(readText(at(s.file)) ?? '') !== s.after) stop(`Not taken back: ${at(s.file)} has been changed since "${last.what}".`);
     // nothing is thrown away: what this step had brought in goes to .taken-back
@@ -243,7 +248,7 @@ export function drop(id, places) {
 }
 
 // ── brands and projects ──
-export const use = (id, dir) => change(id ? `${nameOf(id)}: used by ${path.basename(dir)}` : `${path.basename(dir)}: uses no brand`, (write) => { const { [dir]: _, ...rest } = projects(); write(PROJECTS, id ? { ...rest, [dir]: id } : rest); });
+export const use = (id, dir) => change(id ? `${nameOf(id)}: used by ${path.basename(dir)}` : `${path.basename(dir)}: uses no brand`, (write) => { const { [dir]: _, ...rest } = projects(); write(PROJECTS, id ? { ...projects(), [dir]: id } : rest); });
 // a film with a brand of its own, whatever its project uses; kept in the film, so it is not among the steps back
 export const useInFilm = (id, film) => inFilm(film, { brand: id });
 // "brand" and "id" stand at the top of film.json; the rest of the file keeps the shape it was written in

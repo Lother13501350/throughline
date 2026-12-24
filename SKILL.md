@@ -71,7 +71,7 @@ The person has a `taste.md` and a `ledger.md` of their own, which outlast every 
 `TL brand` keeps what the films of one brand start from: logo files and how the name is said, what the product does, colours and type, voice, facts, materials, earlier films, and rules that hold for this brand alone. Run it in the person's project; it shows the brand of that project, or how to start one. The top of `tools/brand.mjs` lists its commands.
 
 - **They tell you something about the brand:** `TL brand set` or `add`, in their words.
-- **You found it yourself** (their site, their code): write it as JSON and hand it over with `TL brand read`. It waits for them, marked "to check". Ask about it in the chat, in one go, and run `TL brand confirm` or `drop` with their answers. Never confirm for them: the folder is worth something only because what is confirmed in it is true.
+- **You found it yourself** (their site, their code): write it as JSON and hand it over with `TL brand read`. It waits for them, marked "to check". Ask about it in the chat, in one go, and run `TL brand confirm` or `drop` with their answers. With the plugin they can also do it themselves under **Settings** in the side panel: tell them so once. Never confirm for them: the folder is worth something only because what is confirmed in it is true.
 
 A film in a project with a brand starts from it, not from zero. `TL new` writes `docs/00_brand.md`: what this film may use, what nobody has confirmed, what is not true any more, and what the brand's earlier films did. Read it before step 1. `TL brand brief` writes it anew, for a film that began without one or after the brand has changed.
 

@@ -26,8 +26,63 @@ export type Run = {
   frame?: Frame
 }
 
+// The panel's two pages.
+export type Tab = 'film' | 'brands'
+// A brand as `tl brand` tells it. `check`: Claude read it somewhere and the person has not confirmed it yet.
+export type Entry = { check?: boolean; lost?: boolean }
+export type Brand = {
+  id: string
+  // where its files are (absolute)
+  folder: string
+  // what it held when it was read: a change names it, and is refused once something else has changed the brand
+  rev?: string
+  // its file cannot be read
+  error?: string
+  hidden?: boolean
+  into?: string
+  // the places that wait for the person: "say", "facts.2"
+  waits: string[]
+  name: string
+  kind: string
+  say: string
+  what: string
+  who: string
+  apart: string
+  line: string
+  tone: string
+  narrator: string
+  flow: string[]
+  logos: (Entry & { file: string; use?: string })[]
+  colours: (Entry & { hex: string; name?: string; share?: number; near?: string[] })[]
+  type: (Entry & { family: string; use?: string; weight?: string | number; file?: string })[]
+  facts: (Entry & { text: string; until?: string; source?: string; over?: boolean })[]
+  materials: (Entry & { file: string; what?: string; source?: string })[]
+  films: (Entry & { name: string; idea?: string; length?: number | string; date?: string; folder?: string })[]
+  rules: (Entry & { text: string })[]
+}
+export type Project = { dir: string; name: string; brand: string | null; there: boolean }
+export type Shelf = { here: Project | null; brands: Brand[]; projects: Project[] }
+// What is open on the brands page.
+export type Desk = {
+  open?: string
+  // the folder that was closed last: it plays its closing
+  shut?: string
+  sections: string[]
+  // the place whose words are being written
+  editing?: string
+  colour: number
+  material?: number
+  // the project whose brand is being chosen
+  picking?: string
+  merging?: boolean
+  adding?: boolean
+  hidden?: boolean
+  // what just happened, the step that takes it back, and the place it belongs to
+  note?: { text: string; step?: string; isBad?: boolean; place?: string }
+}
+
 declare module 'claude-code' {
   interface PluginState {
-    'motiarc-throughline': { run: Run; busy: boolean }
+    'motiarc-throughline': { run: Run; busy: boolean; tab: Tab; desk: Desk; shelf: Shelf | null }
   }
 }

@@ -33,3 +33,97 @@ export const rulerText = (step: number): string => `${'━'.repeat(step)}${'┄'
 
 export const code = (step: number): string => `S${String(step).padStart(2, '0')}`
 export const clock = (seconds: number): string => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
+
+// ── a brand's folder ──
+export const HAIR = '#1E1E22', LIT = '#FF6A42'
+const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+const isHex = (s: string | undefined): s is string => /^#[0-9A-F]{6}$/i.test(s ?? '')
+const parts = (hex: string): number[] => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16))
+const light = (hex: string): number => {
+  const [r = 0, g = 0, b = 0] = parts(hex).map((x) => x / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4))
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+export const contrast = (a: string, b: string): number => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05)
+
+// The colours a folder is drawn in. A brand names its colours as it likes: "Background", "主色". Without such a name
+// the largest is the ground, the next one the main colour, and text is what reads best on the ground.
+export type Palette = { ground: string; main: string; ink: string; all: string[] }
+export function palette(colours: { hex: string; name?: string; share?: number }[]): Palette | undefined {
+  const all = colours.filter((c) => isHex(c.hex)).sort((a, b) => (b.share ?? 0) - (a.share ?? 0))
+  const called = (re: RegExp) => all.find((c) => re.test(c.name ?? ''))?.hex
+  const ground = called(/back|ground|背景|底/i) ?? all[0]?.hex
+  if (!ground) return undefined
+  const rest = all.map((c) => c.hex).filter((h) => h !== ground)
+  const ink = called(/text|ink|文字|字色/i) ?? [...rest, '#FFFFFF', '#111111'].sort((a, b) => contrast(b, ground) - contrast(a, ground))[0] ?? INK
+  return { ground, main: called(/main|primary|主/i) ?? rest.find((h) => h !== ink) ?? ink, ink, all: all.map((c) => c.hex) }
+}
+
+export type Cover = { name: string; line: string; colours?: Palette; logo?: string; papers: (string | undefined)[] }
+const shade = (hex: string, k: number): string => `#${parts(hex).map((x) => Math.round(x * k).toString(16).padStart(2, '0')).join('')}`
+// A folder of a dark brand would vanish on the dark panel: it is lifted a little and wears the main colour on its tab.
+const cloth = (c: Cover) => {
+  const p = c.colours
+  if (!p) return { front: '#26262B', back: '#1A1A1E', tab: '#3A3A40', lip: '#3A3A40', ink: MUTED, a: '#34343A', b: '#2C2C32' }
+  if (light(p.ground) < 0.02) return { front: '#1E1E24', back: '#2A2A31', tab: p.main, lip: p.main, ink: INK, a: p.main, b: '#3A3A42' }
+  return { front: p.ground, back: shade(p.ground, 0.74), tab: shade(p.ground, 0.74), lip: '#FFFFFF66', ink: contrast(p.ink, p.ground) > 2 ? p.ink : '#111111', a: p.main, b: p.ink }
+}
+// The front of a folder, seen straight on or tilted towards the viewer: then its upper edge is wider by `s` on each side.
+// Always the same commands, so that one shape can turn into the other.
+const lid = (w: number, top: number, bottom: number, s: number, r: number, R: number): string =>
+  `M${-s} ${top + r}Q${-s} ${top} ${r - s} ${top}L${w + s - r} ${top}Q${w + s} ${top} ${w + s} ${top + r}L${(w + (s * R) / (bottom - top)).toFixed(2)} ${bottom - R}Q${w} ${bottom} ${w - R} ${bottom}L${R} ${bottom}Q0 ${bottom} ${((-s * R) / (bottom - top)).toFixed(2)} ${bottom - R}Z`
+const picture = (data: string, x: number, y: number, w: number, h: number, more: string) => `<image href="data:image/${data.startsWith('/9j/') ? 'jpeg' : 'png'};base64,${data}" x="${x}" y="${y}" width="${w}" height="${h}" ${more}/>`
+// the logo in the middle of a front, else the name
+const badge = (c: Cover, ink: string, x: number, y: number, size: number, room: number): string => {
+  if (c.logo) return picture(c.logo, x - room / 2, y - size / 2, room, size, 'preserveAspectRatio="xMidYMid meet"')
+  const letters = [...c.name], name = letters.length > 16 ? `${letters.slice(0, 15).join('').trim()}…` : c.name
+  return `<text x="${x}" y="${y}" fill="${ink}" font-family="Geist,'Helvetica Neue',Arial,'Noto Sans TC','PingFang TC',sans-serif" font-size="${Math.min(size * 0.5, room / (wide(name) * 0.62)).toFixed(1)}" font-weight="700" text-anchor="middle" dominant-baseline="central">${esc(name)}</text>`
+}
+// how much room a text takes, in letters: a Chinese character is as wide as two of ours
+const wide = (s: string): number => [...s].reduce((n, ch) => n + (ch.charCodeAt(0) > 0x2e7f ? 1.75 : 1), 0) || 1
+const EASE = 'cubic-bezier(.2,.9,.2,1)', CALM = '@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}'
+
+// One folder on the shelf. Under the pointer its papers come up and the front tilts; `shut` plays it closing once.
+export const folder = (c: Cover, pose: 'rest' | 'lift' | 'shut', { ground, papers = true }: { ground?: string; papers?: boolean } = {}): string => {
+  const k = cloth(c), up = pose === 'lift', rest = lid(176, 46, 132, 0, 10, 12), face = up ? lid(176, 44.4, 132, 5, 10, 12) : rest
+  const paper = (n: 0 | 1, x: number, y: number, turn: number, more: number, fill: string) => {
+    const at = y - (up ? more : 0), pic = c.papers[n]
+    return `<g class="q${n}"><g transform="rotate(${turn} ${x + 49} ${at + 35})"><clipPath id="c${n}"><rect x="${x}" y="${at}" width="98" height="70" rx="6"/></clipPath><rect x="${x}" y="${at}" width="98" height="70" rx="6" fill="${fill}"/>${pic ? picture(pic, x, at, 98, 70, `clip-path="url(#c${n})" preserveAspectRatio="xMidYMid slice"`) : ''}<rect x="${x}" y="${at}" width="98" height="70" rx="6" fill="none" stroke="#000" stroke-opacity=".28"/></g></g>`
+  }
+  const style = pose === 'shut' ? `<style>.q0,.q1{transform-box:fill-box;transform-origin:50% 50%}.q0{animation:a .42s cubic-bezier(.5,0,.2,1)}.q1{animation:b .42s cubic-bezier(.5,0,.2,1)}.face{animation:f .42s cubic-bezier(.5,0,.2,1)}.on{animation:o .42s}@keyframes a{from{transform:translateY(-26px) rotate(-4deg)}}@keyframes b{from{transform:translateY(-30px) rotate(4deg)}}@keyframes f{from{d:path("${lid(176, 66, 132, 10, 10, 12)}")}}@keyframes o{0%,55%{opacity:0}}${CALM}</style>` : ''
+  return svg(188, 150, `${style}${ground ? `<rect x="-6" y="-16" width="188" height="150" fill="${ground}"/>` : ''}<path d="M0 40V20Q0 12 8 12H64Q72 12 72 20V40Z" fill="${k.tab}"/><path d="M0 24H164Q176 24 176 36V120Q176 132 164 132H12Q0 132 0 120Z" fill="${k.back}"/>${papers ? paper(0, 16, 10, up ? -8 : -6, 9, k.a) + paper(1, 62, 6, up ? 7 : 5, 12, k.b) : ''}<path class="face" d="${face}" fill="${k.front}"/><g class="on"><path d="M${up ? 5 : 10} ${up ? 45.2 : 46.8}H${up ? 171 : 166}" stroke="${k.lip}" stroke-width="1.6"/>${badge(c, k.ink, 88, 89, 46, 120)}</g>`).replace('viewBox="0 0 188 150"', 'viewBox="-6 -16 188 150"')
+}
+export const newFolder = (): string =>
+  svg(188, 150, `<g fill="none" stroke="#4A4A52" stroke-width="1.5" stroke-dasharray="5 5"><path d="M1 24V20Q1 12 9 12H64Q72 12 72 24H164Q175 24 175 36V120Q175 131 164 131H12Q1 131 1 120Z"/></g><path d="M88 70v20M78 80h20" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>`).replace('viewBox="0 0 188 150"', 'viewBox="-6 -16 188 150"')
+// what the pointer presses over a drawing that moves
+export const glass = (w: number, h: number): string => svg(w, h, `<rect width="${w}" height="${h}" fill="#000" fill-opacity="0"/>`)
+
+// a text in at most `most` lines of `room` letters; what does not fit ends in "…"
+function lines(s: string, room: number, most: number): string[] {
+  const out: string[] = ['']
+  for (const word of s.match(/[⺀-￿]|[^\s⺀-￿]+\s*|\s+/g) ?? []) {
+    const last = out[out.length - 1] ?? ''
+    if (last && wide((last + word).trimEnd()) > room) out.push(word)
+    else out[out.length - 1] = last + word
+  }
+  const cut = out.map((l) => l.trim()).filter(Boolean)
+  return cut.length > most ? [...cut.slice(0, most - 1), `${cut[most - 1]}…`] : cut
+}
+
+// The open folder: its papers have come out, the logo on the main colour and a title card on the ground, and its front lies
+// towards the viewer. `isOpening` plays how it opens, once.
+export const openFolder = (c: Cover, isOpening = true): string => {
+  const k = cloth(c), p = c.colours ?? { ground: '#26262B', main: ORANGE, ink: INK, all: [] }
+  const dark = light(p.ground) < 0.05 ? ' stroke="#3A3A40"' : ' stroke="#000" stroke-opacity=".22"'
+  const say = lines(c.line || c.name, 16, 3), top = 84 - say.length * 13
+  const card = (n: 1 | 2, x: number, y: number, turn: number, fill: string, inside: string) => `<g class="p${n}"><g class="h"><g transform="rotate(${turn} ${x + 119} ${y + 75}) translate(${x} ${y})"><rect width="238" height="150" rx="9" fill="${fill}"${dark}/>${inside}</g></g></g>`
+  const text = say.map((l, i) => `<text x="28" y="${top + i * 27}" fill="${contrast(p.ink, p.ground) > 1.5 ? p.ink : k.ink}">${esc(l)}${i === say.length - 1 ? `<tspan dx="7" fill="${p.main}">●</tspan>` : ''}</text>`).join('')
+  const squares = p.all.filter((h) => h !== p.ground).slice(0, 5).map((h, i) => `<rect x="${28 + i * 18}" y="112" width="12" height="12" fill="${h}"/>`).join('')
+  const style = `<style>.p1,.p2,.h{transform-box:fill-box;transform-origin:50% 50%}.h{transition:transform .3s ${EASE}}.h:hover{transform:translateY(-9px)}${isOpening ? `.p1{animation:a .52s ${EASE}}.p2{animation:b .52s .05s ${EASE} backwards}.face{animation:f .46s cubic-bezier(.3,.9,.3,1)}.on{animation:o .46s}@keyframes a{from{transform:translate(26px,104px) rotate(5deg) scale(.8)}}@keyframes b{from{transform:translate(-30px,84px) rotate(-4deg) scale(.8)}}@keyframes f{from{d:path("${lid(300, 142, 288, 0, 16, 20)}")}}@keyframes o{0%,40%{opacity:0}}` : ''}${CALM}</style>`
+  return svg(332, 292, `${style}<rect x="-16" width="332" height="292" fill="${NIGHT}"/><path d="M0 120V88Q0 74 14 74H109Q123 74 123 88V120Z" fill="${k.tab}"/><path d="M0 95H280Q300 95 300 115V268Q300 288 280 288H20Q0 288 0 268Z" fill="${k.back}"/>${card(1, 0, 22, -5, p.main, c.logo ? picture(c.logo, 14, 14, 42, 42, 'preserveAspectRatio="xMinYMin meet"') : '')}${card(2, 60, 42, 4, p.ground, `<g font-family="Geist,'Helvetica Neue',Arial,'Noto Sans TC','PingFang TC',sans-serif" font-size="21" font-weight="800" letter-spacing="-.3">${text}</g>${squares}`)}<path class="face" d="${lid(300, 177, 288, 14.6, 16, 20)}" fill="${k.front}"/><g class="on"><path d="M2 178H298" stroke="${k.lip}" stroke-width="1.6"/><g transform="translate(0 232) scale(1 .76)">${badge(c, k.ink, 150, 0, 72, 210)}</g></g>`).replace('viewBox="0 0 332 292"', 'viewBox="-16 0 332 292"')
+}
+// the logo on the brand's own ground, on black and on white
+export const threeGrounds = (c: Cover): string =>
+  svg(300, 78, [c.colours?.ground ?? '#26262B', '#000000', '#FFFFFF'].map((g, i) => `<rect x="${i * 102.5 + 0.5}" y=".5" width="94" height="77" fill="${g}" stroke="#2A2A2E"/>${badge(c, light(g) > 0.4 ? '#111111' : INK, i * 102.5 + 47.5, 39, 40, 76)}`).join(''))
+// a word set in the brand's typeface, where this computer has it
+export const sample = (family: string, weight: string): string =>
+  svg(130, 62, `<text x="0" y="48" fill="${INK}" font-family="'${esc(family.replace(/['"\\]/g, ''))}',sans-serif" font-weight="${/^\d+$/.test(weight) ? weight : /black|heavy/i.test(weight) ? 900 : /bold/i.test(weight) ? 700 : /light/i.test(weight) ? 300 : 500}" font-size="50" letter-spacing="-1">Aa</text>`)

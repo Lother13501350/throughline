@@ -10,10 +10,13 @@
 // tl brand record                 in a film's folder: its line in the brand   (--idea --colours --handoff; `tl final` does the rest by itself)
 // tl brand merge <brand> <into>   tl brand hide <brand>   tl brand unhide <brand>   tl brand undo
 // Every command takes --brand <name> for another brand than this project's. Nothing here leaves the computer.
+// The panel asks in the same words:  tl brand -  reads { "_": ["set", "say", "..."], "brand": id, "rev": ..., "json": true } from its input, so that
+// whatever a person types is a value and never an option.  --json, as the last word, answers with all brands and projects,  --rev  refuses a brand that has changed
+// since,  use --for <folder>  names another project,  undo --step <key>  takes back that step only
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { opts } from './lib/core.mjs';
-import { LISTS, listName, load, ids, need, nameOf, folder, fileThere, aside, ended, home, waiting, where, projects, brandOf, create, give, set, confirm, drop, use, useInFilm, hide, merge, undo, stop } from './lib/brand.mjs';
+import { WORDS, rev, expect, lastStep, LISTS, listName, load, ids, need, nameOf, folder, fileThere, aside, ended, home, waiting, where, projects, brandOf, create, give, set, confirm, drop, use, useInFilm, hide, merge, undo, stop } from './lib/brand.mjs';
 import { brandOfFilm, brief, record, tellBrief, tellRecord } from './lib/brief.mjs';
-const argv = process.argv.slice(2), o = opts(argv), [cmd = 'show', ...rest] = o._;
+const argv = process.argv.slice(2), o = argv[0] === '-' ? JSON.parse(fs.readFileSync(0, 'utf8')) : opts(argv), [cmd = o.json ? 'list' : 'show', ...rest] = o._;
 // `use --film fofun` means the same as `use fofun --film`
 for (const f of ['film', 'here']) if (typeof o[f] === 'string') { rest.push(o[f]); o[f] = true; }
 const HOW = 'tl brand new "Name"  starts one,  tl brand use <brand>  takes one there is';
@@ -48,11 +51,11 @@ const DO = {
     for (const id of all) { let b; try { b = load(id); } catch (e) { console.log(`${id}   ${e.message}`); continue; } const W = waiting(b).length; console.log(`${b.name.padEnd(20)} ${home(folder(id))}${b.into ? `   merged into ${nameOf(b.into)}` : b.hidden ? '   hidden' : W ? `   ${W} to check` : ''}`); for (const [dir, to] of P) if (to === id) console.log(`${' '.repeat(21)}used by ${home(dir)}${fs.existsSync(dir) ? '' : '   (not there any more)'}`); } },
   new() { want(1, 'tl brand new "Name"'); const at = where(), dir = project(at), had = brandOf(dir ? { ...at, film: undefined } : at), id = create(rest.join(' '), had?.id && !had.hidden ? undefined : dir); if (!dir && !(had?.id && !had.hidden)) useInFilm(id, at.film); console.log(`Made ${home(folder(id))}\n${had?.id && !had.hidden ? `This project still uses ${nameOf(had.id)}; to change that:  tl brand use "${nameOf(id)}"` : `${dir ? home(dir) : 'This film'} uses it from now on.`}\nLogos, fonts and pictures can be dropped into its folders: logo, fonts, materials.`); for (const d of ['logo', 'fonts', 'materials']) fs.mkdirSync(path.join(folder(id), d), { recursive: true }); },
   use() { want(1, 'tl brand use <brand|none>'); const name = rest.join(' '), id = /^none$/i.test(name) ? null : need(name), at = where(); if (id && load(id).hidden) stop(load(id).into ? `${nameOf(id)} was merged into ${nameOf(load(id).into)}.` : `${nameOf(id)} is hidden:  tl brand unhide "${nameOf(id)}"`);
-    const dir = o.film ? null : project(at);
+    if (typeof o.for === 'string' && !(o.for in projects()) && o.for !== at.root) stop(`${o.for} is not a project with a brand.`); const dir = typeof o.for === 'string' ? o.for : o.film ? null : project(at);
     if (!dir) { if (!at.film) stop('This is not a film folder.'); useInFilm(id, at.film); return console.log(id ? `This film uses ${nameOf(id)}.` : 'This film uses the brand of its project.'); }
     use(id, dir); const own = at.film && brandOf(at)?.by === 'film'; console.log(`${home(dir)} uses ${id ? nameOf(id) : 'no brand'}.${own ? ' This film keeps the brand of its own:  tl brand use none --film  gives that up.' : ''}`); },
   set() { want(2, 'tl brand set <place> <words>'); const id = current(); set(id, rest[0], rest.slice(1), process.cwd()); const W = waiting(load(id)); console.log(`${nameOf(id)}: ${rest[0]} is set.${W.length ? ` To check with the person: ${W.join(' ')}` : ''}`); },
-  add() { const k = listName(rest[0]); if (!(k in LISTS) || rest.length < 2) stop(`tl brand add <${Object.keys(LISTS).join('|')}> <value>`); const id = current(), { _, brand, ...more } = o; told(id, give(id, { [k]: [{ ...more, [LISTS[k][0]]: rest.slice(1).join(' ') }] }, process.cwd(), true)); },
+  add() { const k = listName(rest[0]); if (!(k in LISTS) || rest.length < 2) stop(`tl brand add <${Object.keys(LISTS).join('|')}> <value>`); const id = current(), { _, brand, json, rev, ...more } = o; told(id, give(id, { [k]: [{ ...more, [LISTS[k][0]]: rest.slice(1).join(' ') }] }, process.cwd(), true)); },
   read() { want(1, 'tl brand read <found.json|->'); const id = current(), f = rest[0]; let t, d; try { t = fs.readFileSync(f === '-' ? 0 : f, 'utf8'); } catch { stop(`There is no file ${f}`); } try { d = JSON.parse(t.replace(/^\uFEFF/, '')); } catch (e) { stop(`${f} is not valid JSON: ${e.message}`); } told(id, give(id, d, f === '-' ? process.cwd() : path.dirname(path.resolve(f)), false)); },
   confirm() { want(1, 'tl brand confirm <place ...|all>'); const id = current(), n = confirm(id, rest), W = waiting(load(id)).length; console.log(`${nameOf(id)}: ${n} confirmed${W ? `, ${W} still to check` : ', nothing waits to be checked'}.`); },
   drop() { want(1, 'tl brand drop <place ...>'); const id = current(); drop(id, rest); console.log(`${nameOf(id)}: taken out. To have it back:  tl brand undo`); },
@@ -61,6 +64,16 @@ const DO = {
   merge() { want(2, 'tl brand merge <brand> <into>'); const [a, b] = rest.map(need); for (const x of [a, b]) if (load(x).hidden) stop(`${nameOf(x)} is ${load(x).into ? 'merged into another brand already' : 'hidden'}.`); merge(a, b); console.log(`${nameOf(a)} is now part of ${nameOf(b)}, and so are its projects. To have both back:  tl brand undo`); },
   hide() { want(1, 'tl brand hide <brand>'); const id = need(rest.join(' ')); hide(id, true); console.log(`${nameOf(id)} is hidden and not used; its folder stays.  tl brand unhide "${nameOf(id)}"`); },
   unhide() { want(1, 'tl brand unhide <brand>'); const id = need(rest.join(' ')); hide(id, false); console.log(`${nameOf(id)} is back.`); },
-  undo() { const at = where(), h = typeof o.brand === 'string' ? { id: need(o.brand) } : brandOf(at); console.log(`Taken back: ${undo(h?.id, typeof o.brand === 'string' ? [] : [at.here, at.root])}`); },
+  undo() { if (typeof o.step === 'string') return console.log(`Taken back: ${undo(undefined, [], o.step)}`); const at = where(), h = typeof o.brand === 'string' ? { id: need(o.brand) } : brandOf(at); console.log(`Taken back: ${undo(h?.id, typeof o.brand === 'string' ? [] : [at.here, at.root])}`); },
 };
-try { if (!Object.hasOwn(DO, cmd)) stop(`tl brand ${cmd}? There are: ${Object.keys(DO).join(', ')}`); DO[cmd](); } catch (e) { console.error(e.plain ? e.message : e.stack); process.exitCode = e.plain ? 2 : 1; }
+// everything at once, for the panel: all brands with what waits in them, and which project uses which
+function all() {
+  const at = where(), P = projects(), uses = (dir) => { try { return brandOf({ here: dir })?.id ?? null; } catch { return P[dir] ?? null; } }, row = (dir) => ({ dir, name: path.basename(dir) || dir, brand: uses(dir), there: fs.existsSync(dir) }); let here = null; try { here = project(at); } catch { /* the home folder is no project */ }
+  const one = (id) => { let b; try { b = load(id); } catch (e) { return { id, name: id, folder: folder(id), error: e.message }; } const lost = (x) => (x.file && !fileThere(id, x.file) ? { ...x, lost: true } : x);
+    return { id, folder: folder(id), rev: rev(id), hidden: !!b.hidden, into: b.into && nameOf(b.into), waits: waiting(b), ...Object.fromEntries([...WORDS, 'flow'].map((k) => [k, b[k]])), ...Object.fromEntries(Object.keys(LISTS).map((k) => [k, b[k].map((x) => (k === 'facts' && ended(x) ? { ...x, over: true } : lost(x)))])) }; };
+  return { here: here && row(here), brands: ids().map(one), projects: Object.keys(P).filter((d) => d !== here).map(row) };
+}
+const say = console.log, answer = (more) => { let now; try { now = all(); } catch (e) { now = { brands: [], projects: [], here: null, error: e.message }; } say(JSON.stringify({ ...now, ...more })); };
+if (o.json) console.log = () => {};
+try { if (!Object.hasOwn(DO, cmd)) stop(`tl brand ${cmd}? There are: ${Object.keys(DO).join(', ')}`); if (typeof o.rev === 'string') expect(need(o.brand), o.rev); DO[cmd](); if (o.json) answer({ step: lastStep() }); }
+catch (e) { if (o.json && e.plain) answer({ error: e.message, stale: e.stale }); else console.error(e.plain ? e.message : e.stack); process.exitCode = e.plain ? 2 : 1; }

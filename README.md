@@ -60,7 +60,7 @@ say what you want from the film ("30 seconds, for teachers").
 
 **Steps** in the row (a panel icon in the desktop app) opens a side panel with the latest still of your film and all
 eleven steps. Press it again to close the panel. Once the film is finished, the row and the panel show a still of the
-film itself.
+film itself. **Settings**, at the top of the panel, holds [your brands](#a-folder-for-each-brand).
 
 You can also just ask, without the button:
 
@@ -171,8 +171,12 @@ What you tell Claude about a brand can stay for the next film. Each brand has on
 | Films | what each film was about and looked like |
 | Only for this brand | rules that hold for no other |
 
-Tell Claude, for example "make a brand folder for this project" or "our name is said MOH-tee-ark", or run `tl brand`
-yourself in the project's folder. Files can also be dropped straight into the brand's `logo`, `fonts` and `materials`
+In the side panel, **Settings** shows one folder per brand. Press a folder to open it and any line in it to change it; press
+**Confirm** where Claude has filled something in by itself. Below the folders you choose which brand each project uses. Two
+brands can be merged, a brand you no longer need can be hidden, and **Undo** takes back what you just did.
+
+You can also tell Claude, for example "make a brand folder for this project" or "our name is said MOH-tee-ark", or run
+`tl brand` yourself in the project's folder. Files can also be dropped straight into the brand's `logo`, `fonts` and `materials`
 folders.
 
 What you say holds. What Claude finds out by itself waits for you to confirm it, and never replaces what you said or
@@ -257,6 +261,7 @@ to its author: no usage figures, no film, no project files.
 | When | What it does |
 |---|---|
 | Claude Code is open | The button's code sees the shell commands and file edits Claude makes, only to tell which step the film has reached. It keeps that in Claude Code's own state for the session. |
+| You open **Settings** in the panel | `tl brand` runs on your computer: it reads and writes `~/.throughline/brands`, and the panel shows small copies of the pictures and clips in there. |
 | You press **Make** | It puts a written request in the prompt box and sends it to Claude, as if you had typed it. |
 | You press **Send to Claude** in the preview | The page hands your list of changes to the local server on `127.0.0.1`, which writes it to the film's `work/asked.json`; the button then sends it to Claude as a message. Nothing goes to anyone else. |
 | `tl setup`, once | Installs `playwright-core` and `sharp` from npm into the skill folder, and `numpy`, `scipy`, `opencv-python-headless`, `soundfile`, `certifi` and, where needed, `onnxruntime` from PyPI into `~/.throughline`. If there is no Chrome or Edge, downloads a headless Chromium from Playwright. |
