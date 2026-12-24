@@ -1,6 +1,6 @@
 ---
 name: throughline
-description: Makes a complete brand or product film (16:9, as long as the content needs) from nothing but a product name or URL - research into the product's core flow and its real logo, one idea that only fits this brand (a physical metaphor, a fictional interface freed from the screen, or both), a storyboard planned backwards from the logo with unbroken handoffs, processed real footage, 2D and spatial motion written in code, music and sound design, a playable HTML preview to approve, then the 1080p60 final and a voice-over mix. Use it whenever someone wants a brand film, launch film, product video, promo, ad, motion-graphics or cinematic UI motion film, or "a video for <product>", asks to remake or improve one, wants its next step (storyboard, preview, final, voice-over), or wants a brand's logo, colours or facts kept for its films, even if they do not name this skill. Not for trimming clips, subtitles, screen recordings or single animated UI elements.
+description: Makes a complete brand or product film (16:9 unless they want another shape, as long as the content needs) from nothing but a product name or URL - research into the product's core flow and its real logo, one idea that only fits this brand (a physical metaphor, a fictional interface freed from the screen, or both), a storyboard planned backwards from the logo with unbroken handoffs, processed real footage, 2D and spatial motion written in code, music and sound design, a playable HTML preview to approve, then the 1080p60 final and a voice-over mix. Use it whenever someone wants a brand film, launch film, product video, promo, ad, motion-graphics or cinematic UI motion film, or "a video for <product>", asks to remake or improve one, wants its next step (storyboard, preview, final, voice-over), or wants a brand's logo, colours or facts kept for its films, even if they do not name this skill. Not for trimming clips, subtitles, screen recordings or single animated UI elements.
 ---
 
 # Throughline
@@ -64,7 +64,9 @@ Run `TL update` before anything else. It changes nothing in the skill; it says w
 
 Never update without a yes, and never while a film is under way: its kit and page were copied from the version it began with.
 
-The person has a `taste.md` and a `ledger.md` of their own, which outlast every update. `TL update` prints where they are: in `~/.throughline`, or wherever `THROUGHLINE_HOME` points; wherever these pages say `~/.throughline`, use the place it printed. New preferences and new ledger lines go there, never into the skill's own `references/`, which an update replaces. Where the person's taste differs from the skill's, theirs holds.
+The person has a `taste.md` and a `ledger.md` of their own, which outlast every update. `TL update` prints where they are: in `~/.throughline`, or wherever `THROUGHLINE_HOME` points; wherever these pages say `~/.throughline`, use the place it printed. New preferences and new ledger lines go there, never into the skill's own `references/`, which an update replaces.
+
+`TL habits` shows how this person wants every film: their own lines, the shape of the picture, the language of the voice, and the skill's standing preferences as they hold for them. What they ask for in this film comes first, then the rules of its brand, then their habits, then the skill's preferences. A preference that they turned off is no rule for their films, wherever these pages repeat it.
 
 ## The brand's folder
 
@@ -98,7 +100,7 @@ Read the reference for a step when you reach it, not before.
 | 10 Preview | `delivery/<film>_preview.html` - **stop here and wait for approval** | [references/delivery.md](references/delivery.md) |
 | 11 Final | MP4, quality report, voice-over script, voice mix | same |
 
-Start with `TL new <folder> "Title"`. Read [references/taste.md](references/taste.md) (the owner's standing preferences) and [references/ledger.md](references/ledger.md) (what earlier films already used) before step 2, and the person's own two files with the same names in `~/.throughline`.
+Start with `TL new <folder> "Title"`; for a film in another shape than their others, `--picture 9:16`. Before step 2 run `TL habits` and hold the film to all of it (it includes [references/taste.md](references/taste.md)), and read [references/ledger.md](references/ledger.md) and `~/.throughline/ledger.md`: what earlier films already used.
 
 The full order inside those steps, for when you lose track: study the craft, check the tools, get the real logo, analyse its geometry and plan the ending backwards, set the creative direction, design the visual system, design the interface or spatial system, write the script, list the shots, draw the storyboard, define the camera and motion system, build the components, the micro-interactions, the layout morphing, the spatial animation, the camera choreography, the seamless transitions, the transition into the logo, the logo ending, then the sound design, the music sync, colour and light finishing, review, preview, final, quality control, fix and render again.
 
@@ -123,4 +125,4 @@ The method repeats; the film must not. `TL new` deliberately brings an empty dra
 - They pointed at it in the preview (the message lists numbered changes): run `TL change`. It puts what they did by hand into the film and lists the rest with second, place and line of code. See "Changes from the preview" in [references/delivery.md](references/delivery.md).
 - A change to a few seconds: change only those, rebuild the preview, say which seconds changed.
 - After the final exists: re-render only the changed frames (delete them from `work/seq`, run `TL render` again). A new voice or sound never needs a render.
-- They say what they like or dislike in general: add it to `~/.throughline/taste.md` with the reason, so the next film starts there.
+- They say what they like or dislike in general, not only here: `TL habits add "..."`, one sentence in their own words and language, with the reason if they gave one, so that the next film starts there. If it holds for one brand only: `TL brand add rules "..."`. If they want every film in another shape or voice: `TL habits picture 9:16`, `TL habits voice English`. If they never want one of the built-in rules: `TL habits off <rule>`. Say in a few words what you kept. A remark about this film alone is not a habit.

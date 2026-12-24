@@ -30,7 +30,7 @@ Afterwards run the check for page differences in review.md.
 
 ### Output
 
-The master: 1920 x 1080, 16:9, 60 fps, MP4 (H.264; H.265 only when asked), high bitrate, high-quality audio, no black bars, no watermark, no broken frames. Other ratios (9:16 at 1080 x 1920, 4:5 at 1080 x 1350) only when the person asks: then recompose each shot, move the components for the new frame, never crop away what matters, and keep the whole logo in frame. Change `w` and `h` in a copy of `film.json` and lay the shots out again for it.
+The master: the film's own size, 1920 x 1080 (16:9) unless `TL habits` or the person says otherwise, 60 fps, MP4 (H.264; H.265 only when asked), high bitrate, high-quality audio, no black bars, no watermark, no broken frames. `TL new` sets the size: 9:16 is 1080 x 1920, 4:5 is 1080 x 1350, 1:1 is 1080 x 1080. A film that is tall or square is composed for that frame from the storyboard on. A second ratio of the same film only when the person asks: then recompose each shot, move the components for the new frame, never crop away what matters, and keep the whole logo in frame. Change `w` and `h` in a copy of `film.json` and lay the shots out again for it.
 
 If this computer cannot produce the MP4, say so clearly, deliver the complete source, the animation and the render steps, and never claim a film was delivered when it was not.
 
@@ -55,5 +55,5 @@ Then finish the job:
 
 - add this film's line to `~/.throughline/ledger.md`, in the columns of [ledger.md](ledger.md);
 - give the brand what `TL final` could not know about this film: `TL brand record --idea "..." --colours "#... #..." --handoff "..."`;
-- add new general preferences to `~/.throughline/taste.md`;
+- keep what they said they like or dislike in general: `TL habits add "..."`;
 - delete `work/` and, after asking, the raw footage. Keep `src/`, `docs/`, `audio/`, `assets/`, `film.json`, so the film can be changed later.

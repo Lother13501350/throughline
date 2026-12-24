@@ -13,6 +13,7 @@ The tools find faults; only looking finds weakness. Do both, in this order, and 
 - Six to ten frames at full size, taken from the fastest and the most crowded moments. Look at cut-out edges, at text near other things, at gaps of a few pixels, at pictures squeezed out of proportion, at the logo.
 - One frame from the middle of every shot: is there exactly one focal point, and is every word readable? Would it hold as a still?
 - The first and last second: pure black where it should be.
+- `TL habits` and the rules in `docs/00_brand.md`, line by line: does the film keep each of them? Name the frame that breaks one, and fix it.
 
 ## 3. Three reviews
 

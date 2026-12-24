@@ -7,7 +7,8 @@
 // Two sources, two weights. What the person said or confirmed holds. What Claude read somewhere waits for them ("check"),
 // and never replaces, or brings back, what they decided.
 import crypto from 'node:crypto'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawnSync } from 'node:child_process';
-import { HOME } from './core.mjs';
+import { HOME } from './core.mjs'; import { fold, locked, readText, same, stop, store, text } from './files.mjs';
+export { stop, text };
 
 export const BRANDS = path.join(HOME, 'brands');
 const PROJECTS = path.join(BRANDS, 'projects.json'), UNDO = path.join(BRANDS, 'undo.json'), LOCK = path.join(BRANDS, '.lock'), TAKEN = path.join(BRANDS, '.taken-back');
@@ -19,13 +20,8 @@ const DIRS = { logos: 'logo', type: 'fonts', materials: 'materials' };
 const ALSO = { logo: 'logos', color: 'colours', colors: 'colours', colour: 'colours', font: 'type', fonts: 'type', fact: 'facts', material: 'materials', film: 'films', rule: 'rules', steps: 'flow' };
 export const listName = (s) => ALSO[s] ?? s;
 
-export const stop = (message) => { throw Object.assign(Error(message), { plain: true }); };
 const isMap = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
-export const text = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
-const fold = (s) => text(s).normalize('NFKC').toLowerCase();
-const same = (a, b) => fold(a) === fold(b);
 const hash = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);
-const readText = (f) => { try { return fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, ''); } catch (e) { if (e.code === 'ENOENT') return null; throw e; } };
 const json = (f) => { const t = readText(f); if (t === null) return null; try { return JSON.parse(t); } catch (e) { return stop(`${f} cannot be read: ${e.message}`); } };
 const pretty = (x) => JSON.stringify(x, null, 2) + '\n';
 const slashes = (p) => p.split(path.sep).join('/');
@@ -100,16 +96,7 @@ export function brandOf(at = where()) {
 }
 
 // ── changing something ──
-const nap = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-// one writer at a time: the panel and Claude may both be at it
-function locked(fn) {
-  fs.mkdirSync(BRANDS, { recursive: true });
-  for (let i = 0; ; i++) { try { fs.mkdirSync(LOCK); break; } catch (e) { if (!['EEXIST', 'EPERM'].includes(e.code)) throw e; if (i > 200) stop(`The brands are being changed by another command. If none is running, remove ${LOCK}`);
-    // left behind by a command that was cut off
-    try { if (Date.now() - fs.statSync(LOCK).mtimeMs > 120000) fs.rmdirSync(LOCK); } catch { /* it has just been given back */ } nap(50); } }
-  try { return fn(); } finally { try { fs.rmdirSync(LOCK); } catch { /* gone already */ } }
-}
-const store = (file, t) => { if (t === null) return fs.rmSync(file, { force: true }); fs.mkdirSync(path.dirname(file), { recursive: true }); const part = `${file}.${process.pid}.part`; fs.writeFileSync(part, t); fs.renameSync(part, file); };
+const alone = (fn) => locked(LOCK, 'The brands', fn);
 let copies = []; // files copied into brands by the change that is under way
 // what a brand holds, as one short word: places are numbered, so the panel says which state it saw when it names one
 export const rev = (id) => hash(JSON.stringify(load(id)));
@@ -118,7 +105,7 @@ export const expect = (id, was) => { seen = { id, was }; };
 export const lastStep = () => step;
 // fn(write) says what the files should hold. They are written at the end, all or none, and can be taken back in one step.
 function change(what, fn) {
-  return locked(() => { if (seen && rev(seen.id) !== seen.was) throw Object.assign(Error(`${nameOf(seen.id)} has been changed since. Look again.`), { plain: true, stale: true }); const next = new Map(); copies = []; let out; try { out = fn((file, value) => next.set(file, pretty(value))); } catch (e) { for (const f of copies) fs.rmSync(f, { force: true }); throw e; }
+  return alone(() => { if (seen && rev(seen.id) !== seen.was) throw Object.assign(Error(`${nameOf(seen.id)} has been changed since. Look again.`), { plain: true, stale: true }); const next = new Map(); copies = []; let out; try { out = fn((file, value) => next.set(file, pretty(value))); } catch (e) { for (const f of copies) fs.rmSync(f, { force: true }); throw e; }
     // projects.json is shared by every project, so a step back remembers only the folders that it changed
     const were = projects(), are = next.has(PROJECTS) ? JSON.parse(next.get(PROJECTS)) : were, dirs = Object.fromEntries([...new Set([...Object.keys(were), ...Object.keys(are)])].filter((d) => were[d] !== are[d]).map((d) => [d, [were[d] ?? null, are[d] ?? null]]));
     const changed = [...next].map(([file, after]) => ({ file, before: readText(file), after })).filter((s) => s.before !== s.after); for (const s of changed) store(s.file, s.after);
@@ -134,7 +121,7 @@ function settle(id, b, had) { const now = files(b), listed = new Set(now.map((f)
   b.gone = [...new Set([...b.gone, ...had.filter((f) => !now.includes(f))])].filter((f) => !now.includes(f)); }
 // The newest change to this brand or this project; without either, the newest of all. With a key, that step and no other.
 export function undo(id, dirs = [], key) {
-  return locked(() => { const past = json(UNDO) ?? [], at = (f) => path.join(BRANDS, f), n = past.findLastIndex((s) => key ? s.key === key : !id || s.files.some((f) => f.file === `${id}/brand.json`) || dirs.some((d) => d in (s.dirs ?? {}))), last = past[n], P = projects(); if (!last) stop(`There is nothing to take back${id ? ` for ${nameOf(id)}` : ''}.`);
+  return alone(() => { const past = json(UNDO) ?? [], at = (f) => path.join(BRANDS, f), n = past.findLastIndex((s) => key ? s.key === key : !id || s.files.some((f) => f.file === `${id}/brand.json`) || dirs.some((d) => d in (s.dirs ?? {}))), last = past[n], P = projects(); if (!last) stop(`There is nothing to take back${id ? ` for ${nameOf(id)}` : ''}.`);
     for (const [d, [, after]] of Object.entries(last.dirs ?? {})) if ((P[d] ?? null) !== after) stop(`Not taken back: ${d} uses another brand since "${last.what}".`);
     for (const s of last.files) if (hash(readText(at(s.file)) ?? '') !== s.after) stop(`Not taken back: ${at(s.file)} has been changed since "${last.what}".`);
     // nothing is thrown away: what this step had brought in goes to .taken-back
