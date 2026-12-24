@@ -102,7 +102,7 @@ stops at `tools/package-lock.json`, which `setup` of 0.1.0 changed, put that fil
 To have every new version installed without being asked, open `/plugin` in the terminal, go to **Marketplaces**, choose
 `throughline` and turn on auto-update. Claude Code leaves it off for plugins that are not its own.
 
-Your own preferences and the list of your films live in `~/.throughline`, where no update touches them.
+Your own preferences, your brands and the list of your films live in `~/.throughline`, where no update touches them.
 
 ### Without the plugin
 
@@ -156,6 +156,31 @@ no colours, textures or transitions. [`references/ledger.md`](references/ledger.
 of the metaphor, colours, signature transition. A new film may not share them, and adds its own
 line to `~/.throughline/ledger.md` when it is done.
 
+## A folder for each brand
+
+What you tell Claude about a brand can stay for the next film. Each brand has one folder in `~/.throughline/brands`:
+
+| Part | What it holds |
+|---|---|
+| Logo | the original files, and how the name is said |
+| Product | what it does, for whom, what sets it apart, the steps people go through |
+| Colours and type | each colour with its share of the screen, each typeface with its use |
+| Voice | a sample line, the tone, the narrator |
+| Facts | numbers and promises a film may state, with a last day if they end |
+| Materials | real screens, photos and official footage |
+| Films | what each film was about and looked like |
+| Only for this brand | rules that hold for no other |
+
+Tell Claude, for example "make a brand folder for this project" or "our name is said MOH-tee-ark", or run `tl brand`
+yourself in the project's folder. Files can also be dropped straight into the brand's `logo`, `fonts` and `materials`
+folders.
+
+What you say holds. What Claude finds out by itself waits for you to confirm it, and never replaces what you said or
+brings back what you took out. `tl brand undo` takes back the last change, twenty deep.
+
+A project remembers its brand, and several projects can share one. The folder is not in the project, so it does not get
+into your repository, and it stays on your computer.
+
 ## Tools
 
 Run them in a film's folder as `node <skill>/tools/tl.mjs <command>`. The agent does this for you; `tl` alone lists them.
@@ -172,6 +197,7 @@ Run them in a film's folder as `node <skill>/tools/tl.mjs <command>`. The agent 
 | `blur`, `render`, `encode`, `final` | motion blur per frame, all frames, MP4 and a 720p copy, then `qc` |
 | `same`, `qc` | compare two renders; check the finished file |
 | `vo-find`, `vo-mix`, `vo-join` | find phrases in a recording, place and mix them, add them to the film |
+| `brand` | the folder of this project's brand: `new`, `set`, `add`, `confirm`, `drop`, `list`, `use`, `merge`, `hide`, `undo` |
 | `setup`, `doctor`, `selftest` | install, check, test |
 | `update` | is there a newer version, and what changed; `update --now` installs it |
 
@@ -194,6 +220,7 @@ docs/            idea, storyboard, sources
 | [`references/taste.md`](references/taste.md) | standing preferences, for example pure black backgrounds and 16:9 only. |
 | [`references/ledger.md`](references/ledger.md) | what the first films used. |
 | `~/.throughline/taste.md`, `ledger.md` | your own preferences, which win over the ones above, and your own films. Claude adds to them; edit them as you like. |
+| `~/.throughline/brands` | [a folder for each brand](#a-folder-for-each-brand); `brand.json` in it can be edited by hand |
 | `~/.throughline/local.json` | one computer's settings: `chrome`, `python`, and `final`, a command that replaces `tl final`, for example to render on another machine |
 | plugin option `language` | the button's language: `en` (the default) or `zh-Hant` |
 | `THROUGHLINE_HOME` | where the Python environment and models live, `~/.throughline` by default |

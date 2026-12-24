@@ -1,6 +1,6 @@
 ---
 name: throughline
-description: Makes a complete brand or product film (16:9, as long as the content needs) from nothing but a product name or URL - research into the product's core flow and its real logo, one idea that only fits this brand (a physical metaphor, a fictional interface freed from the screen, or both), a storyboard planned backwards from the logo with unbroken handoffs, processed real footage, 2D and spatial motion written in code, music and sound design, a playable HTML preview to approve, then the 1080p60 final and a voice-over mix. Use it whenever someone wants a brand film, launch film, product video, promo, ad, motion-graphics or cinematic UI motion film, or "a video for <product>", asks to remake or improve one, or wants its next step (storyboard, preview, final, voice-over), even if they do not name this skill. Not for trimming clips, subtitles, screen recordings or single animated UI elements.
+description: Makes a complete brand or product film (16:9, as long as the content needs) from nothing but a product name or URL - research into the product's core flow and its real logo, one idea that only fits this brand (a physical metaphor, a fictional interface freed from the screen, or both), a storyboard planned backwards from the logo with unbroken handoffs, processed real footage, 2D and spatial motion written in code, music and sound design, a playable HTML preview to approve, then the 1080p60 final and a voice-over mix. Use it whenever someone wants a brand film, launch film, product video, promo, ad, motion-graphics or cinematic UI motion film, or "a video for <product>", asks to remake or improve one, wants its next step (storyboard, preview, final, voice-over), or wants a brand's logo, colours or facts kept for its films, even if they do not name this skill. Not for trimming clips, subtitles, screen recordings or single animated UI elements.
 ---
 
 # Throughline
@@ -65,6 +65,13 @@ Run `TL update` before anything else. It changes nothing in the skill; it says w
 Never update without a yes, and never while a film is under way: its kit and page were copied from the version it began with.
 
 The person has a `taste.md` and a `ledger.md` of their own, which outlast every update. `TL update` prints where they are: in `~/.throughline`, or wherever `THROUGHLINE_HOME` points; wherever these pages say `~/.throughline`, use the place it printed. New preferences and new ledger lines go there, never into the skill's own `references/`, which an update replaces. Where the person's taste differs from the skill's, theirs holds.
+
+## The brand's folder
+
+`TL brand` keeps what the films of one brand start from: logo files and how the name is said, what the product does, colours and type, voice, facts, materials, earlier films, and rules that hold for this brand alone. Run it in the person's project; it shows the brand of that project, or how to start one. The top of `tools/brand.mjs` lists its commands.
+
+- **They tell you something about the brand:** `TL brand set` or `add`, in their words.
+- **You found it yourself** (their site, their code): write it as JSON and hand it over with `TL brand read`. It waits for them, marked "to check". Ask about it in the chat, in one go, and run `TL brand confirm` or `drop` with their answers. Never confirm for them: the folder is worth something only because what is confirmed in it is true.
 
 ## The process
 

@@ -72,7 +72,7 @@ claude plugin update throughline@throughline
 
 想讓新版自動裝好、不用每次問，在終端機打開 `/plugin`，到 **Marketplaces** 選 `throughline`，打開自動更新。非官方的外掛，Claude Code 預設是關閉的。
 
-你自己的偏好和做過的片都記在 `~/.throughline`，更新不會動到。
+你自己的偏好、品牌資料和做過的片都記在 `~/.throughline`，更新不會動到。
 
 ### 不用外掛
 
@@ -120,6 +120,27 @@ node ~/.claude/skills/throughline/tools/tl.mjs selftest
 
 技能只帶方法，不帶風格。每部新片都從空白的繪圖工具開始，只有緩動、路徑、文字、素材處理和透視空間，沒有任何顏色、材質或轉場。[`references/ledger.md`](references/ledger.md) 記下以前的片用過的比喻領域、顏色和招牌轉場，新片不能重複，做完再把自己的一行加到 `~/.throughline/ledger.md`。
 
+## 一個品牌一個資料夾
+
+你跟 Claude 說過的品牌資料可以留給下一部片用。每個品牌在 `~/.throughline/brands` 裡有一個資料夾：
+
+| 部分 | 內容 |
+|---|---|
+| 標誌 | 原始檔，以及名字怎麼唸 |
+| 產品 | 做什麼、給誰用、和別人差在哪、使用者會走的步驟 |
+| 顏色與字體 | 每個顏色和它佔畫面的比例，每種字體和它的用途 |
+| 語氣 | 一句範例、語調、旁白 |
+| 事實 | 影片裡可以說的數字和承諾，有期限的會記最後一天 |
+| 素材 | 真實畫面、照片、官方影片 |
+| 影片 | 每部片講什麼、長什麼樣子 |
+| 只給這個品牌的規則 | 其他品牌不適用的規則 |
+
+直接跟 Claude 說就行，例如「幫這個專案建一個品牌資料夾」「我們的名字唸 MOH-tee-ark」；也可以自己在專案資料夾裡執行 `tl brand`。檔案可以直接丟進品牌的 `logo`、`fonts` 和 `materials` 資料夾。
+
+你說的直接算數。Claude 自己查到的會先等你確認，不會蓋掉你說過的，也不會把你刪掉的加回來。`tl brand undo` 可以復原上一次修改，最多往回二十次。
+
+專案會記得自己用哪個品牌，幾個專案也可以共用同一個。這個資料夾不在專案裡，所以不會跟著專案傳上 GitHub，只留在你的電腦上。
+
 ## 工具
 
 在影片資料夾裡執行 `node <技能>/tools/tl.mjs <指令>`。代理人會自己執行；只打 `tl` 會列出全部指令。
@@ -136,6 +157,7 @@ node ~/.claude/skills/throughline/tools/tl.mjs selftest
 | `blur`、`render`、`encode`、`final` | 每格動態模糊、算出所有畫格、MP4 加 720p 版本，最後 `qc` |
 | `same`、`qc` | 比較兩次算圖；檢查成品檔案 |
 | `vo-find`、`vo-mix`、`vo-join` | 找出錄音裡的句子、擺放混音、加到影片上 |
+| `brand` | 這個專案的品牌資料夾：`new`、`set`、`add`、`confirm`、`drop`、`list`、`use`、`merge`、`hide`、`undo` |
 | `setup`、`doctor`、`selftest` | 安裝、檢查、測試 |
 | `update` | 有沒有新版、改了什麼；`update --now` 才會安裝 |
 
@@ -146,6 +168,7 @@ node ~/.claude/skills/throughline/tools/tl.mjs selftest
 | [`references/taste.md`](references/taste.md) | 長期偏好，例如純黑背景、只做 16:9。 |
 | [`references/ledger.md`](references/ledger.md) | 最早幾部片用過什麼。 |
 | `~/.throughline/taste.md`、`ledger.md` | 你自己的偏好（和上面不同時以你的為準）和你做過的片。Claude 會往裡面加，你也可以自己改。 |
+| `~/.throughline/brands` | [每個品牌一個資料夾](#一個品牌一個資料夾)；裡面的 `brand.json` 可以自己改 |
 | `~/.throughline/local.json` | 單台電腦的設定：`chrome`、`python`，以及取代 `tl final` 的 `final` 指令，例如改到別台機器算圖 |
 | 外掛選項 `language` | 按鈕的語言：`en`（預設）或 `zh-Hant` |
 | `THROUGHLINE_HOME` | Python 環境和模型的位置，預設 `~/.throughline` |

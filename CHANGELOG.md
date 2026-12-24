@@ -5,6 +5,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ## [Unreleased]
 
+### Added
+
+- A folder for each brand in `~/.throughline/brands`: logo, product, colours and type, voice, facts, materials, films, and
+  rules of its own. `tl brand` makes, shows and changes it. What Claude reads waits to be confirmed and never replaces what
+  the person said; facts can end on a day; every change can be taken back. Projects can share a brand, two brands can be
+  merged, and a film can have another brand than its project.
+
 ## [0.5.0] - 2026-12-23
 
 ### Added
