@@ -29,10 +29,13 @@ async function parent() {
   const A = parseArgs(process.argv.slice(2));
   A.url ||= 'src/page.html'; A.out ||= 'work/seq';
   const draft = !!A.draft;
-  const dpr = draft ? 1 : Math.max(1, +(A.dpr || 1));
+  const dpr = draft ? 1 : Math.max(1, +(A.dpr || 1)), root = path.resolve(str(A.root) || process.cwd());
+  // the film's own size; a draft is half of it
+  let F = {}; try { F = JSON.parse(fs.readFileSync(path.join(root, 'film.json'), 'utf8')); } catch { /* another page than a film's */ }
+  const FW = F.w || 1920, FH = F.h || 1080, W = +(A.w || (draft ? FW / 2 : FW));
   const cfg = {
     url: str(A.url), out: path.resolve(str(A.out)), fps: +(A.fps || 60),
-    W: +(A.w || (draft ? 960 : 1920)), H: +(A.h || (draft ? 540 : 1080)), q: +(A.q || (draft ? 85 : 96)),
+    W, H: +(A.h || Math.round(W * FH / FW)), q: +(A.q || (draft ? 85 : 96)),
     alpha: !!A.alpha, fmt: A.alpha ? 'png' : (str(A.fmt) || 'jpg'), shutter: +(A.shutter || 0.5),
     noblur: !!A.noblur || draft, t0: +(A.t0 || 0), blursub: A.blursub ? (A.blursub === 'png' ? 'png' : 'jpeg') : (A.alpha || (str(A.fmt) || 'jpg') === 'png' ? 'png' : 'jpeg'),
     subq: +(A.subq || (dpr > 1 ? 96 : 100)), fn: str(A.fn), sub: Math.min(64, Math.max(0, Math.round(+(A.sub || 0)))), dpr, ready: str(A.ready),
@@ -42,7 +45,7 @@ async function parent() {
   // --workers: pages drawing at once; they share --procs browsers. At 2x fewer pages, one browser each
   const step = +(A.step || 1), pagesN = Math.max(1, +(A.workers || (dpr > 1 ? 3 : Math.max(2, Math.min(6, Math.floor(os.cpus().length * .75))))));
   const procs = Math.max(1, Math.min(pagesN, +(A.procs || (dpr > 1 ? pagesN : 1))));
-  const batch = Math.max(1, +(A.batch || 12)), timeoutS = +(A.timeout || 90), root = path.resolve(str(A.root) || process.cwd());
+  const batch = Math.max(1, +(A.batch || 12)), timeoutS = +(A.timeout || 90);
   // --mount lib/=../shared serves another folder under a path
   const mounts = str(A.mount).split(',').filter(Boolean).map((s) => { const [p, d] = s.split('='); return ['/' + p.replace(/^\/+|\/+$/g, '') + '/', path.resolve(d)]; });
   fs.mkdirSync(cfg.out, { recursive: true });

@@ -24,13 +24,13 @@ export const serve = (root) => new Promise((ok) => { root = path.resolve(root); 
 
 export function film() { if (!fs.existsSync('film.json')) { console.error('run this inside a film folder (no film.json here)'); process.exit(2); } try { return JSON.parse(fs.readFileSync('film.json', 'utf8')); } catch (e) { console.error('film.json is not valid JSON: ' + e.message); process.exit(2); } }
 // the film page, ready to draw; errors inside it stop the tool with the real message instead of hanging
-export async function openFilm({ w = 960, set = 'prev', pages = 1 } = {}) { const { s, base } = await serve('.'), b = await launch(), P = [];
+export async function openFilm({ w = 960, set = 'prev', pages = 1 } = {}) { const F = film(), { s, base } = await serve('.'), b = await launch(), P = [];
   const close = async () => { await b.close().catch(() => {}); s.close(); };
-  try { for (let i = 0; i < pages; i++) { const p = await b.newPage({ viewport: { width: w, height: Math.round(w * 9 / 16) } }); p.on('console', (m) => { if (m.type() === 'error') console.error('page:', m.text()); }); p.on('pageerror', (e) => console.error('page:', e.message)); await p.goto(`${base}/src/page.html?w=${w}&set=${set}`); await p.evaluate(() => window.__setup()); P.push(p); } }
+  try { for (let i = 0; i < pages; i++) { const p = await b.newPage({ viewport: { width: w, height: Math.round(w * (F.h || 1080) / (F.w || 1920)) } }); p.on('console', (m) => { if (m.type() === 'error') console.error('page:', m.text()); }); p.on('pageerror', (e) => console.error('page:', e.message)); await p.goto(`${base}/src/page.html?w=${w}&set=${set}`); await p.evaluate(() => window.__setup()); P.push(p); } }
   catch (e) { await close(); throw Error(String(e.message).split('\n').slice(0, 3).join(' ')); }
   return { pages: P, page: P[0], close }; }
 // a small copy of a still, with camera corners and its time, for the button above the prompt
-export async function framed([t, img], fps = 60) { const { default: sharp } = await import('sharp'), w = 480, m = await sharp(img).metadata(), h = Math.round(w * m.height / m.width), n = (v) => String(Math.floor(v)).padStart(2, '0'), a = Math.round(h * .11), i = 10, f = Math.round(t * fps);
+export async function framed([t, img], fps = 60) { const { default: sharp } = await import('sharp'), w = 480, m = await sharp(img).metadata(), h = Math.round(w * m.height / m.width), n = (v) => String(Math.floor(v)).padStart(2, '0'), a = Math.round(Math.min(w, h) * .11), i = 10, f = Math.round(t * fps);
   const over = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><path d="M${i} ${i + a}V${i}h${a}M${w - i - a} ${i}H${w - i}v${a}M${w - i} ${h - i - a}V${h - i}h-${a}M${i + a} ${h - i}H${i}v-${a}" fill="none" stroke="#fff" stroke-width="2.5" opacity=".85"/><rect x="${i + 12}" y="${h - i - 38}" width="122" height="24" rx="3" fill="#000" opacity=".6"/><text x="${i + 19}" y="${h - i - 21}" font-family="Menlo,Consolas,DejaVu Sans Mono,monospace" font-size="15" fill="#fff">${n(f / fps / 3600)}:${n(f / fps / 60 % 60)}:${n(f / fps % 60)}:${n(f % fps)}</text></svg>`;
   return sharp(img).resize(w, h, { fit: 'fill' }).composite([{ input: Buffer.from(over) }]).png({ palette: true }).toBuffer(); }
 // work/now.png: that copy of the still drawn last

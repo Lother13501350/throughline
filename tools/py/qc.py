@@ -2,7 +2,7 @@
 import json, os, subprocess, sys, cv2, numpy as np, soundfile as sf
 from scipy.signal import correlate
 import tlsound as S
-f = sys.argv[1]; F = json.load(open('film.json')); fps = F.get('fps', 60); o = 'work/qc'; os.makedirs(o, exist_ok=True); bad = []; W, H = 320, 180
+f = sys.argv[1]; F = json.load(open('film.json')); fps = F.get('fps', 60); o = 'work/qc'; os.makedirs(o, exist_ok=True); bad = []; k = 320 / max(F.get('w', 1920), F.get('h', 1080)); W, H = (round(v * k) for v in (F.get('w', 1920), F.get('h', 1080)))
 for s in json.loads(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'stream=codec_name,width,height,r_frame_rate,duration,color_space,color_range,pix_fmt,sample_rate,channels', '-of', 'json', f]))['streams']: print(' ', {k: v for k, v in s.items() if v not in ('N/A', '0/0')})
 e = subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-f', 'null', '-'], capture_output=True, text=True).stderr.strip()
 if e: bad.append('decode errors: ' + e[:200])
