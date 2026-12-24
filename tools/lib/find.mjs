@@ -127,7 +127,7 @@ function result(N, { from, name, logos }) {
 
 // ── a folder that only holds projects ──
 // what stands at the top of a project, and what else makes a folder one thing
-const TOP = /^(\.git|package\.json|deno\.jsonc?|pubspec\.yaml|cargo\.toml|go\.mod|pyproject\.toml|requirements\.txt|composer\.json|gemfile|build\.gradle(\.kts)?|pom\.xml|package\.swift|index\.(html?|php)|.+\.(xcodeproj|xcworkspace|sln|csproj|uproject))$/i, ONE = /^(readme(\..+)?|makefile|(docker-)?compose\.ya?ml|\.gitignore|film\.json)$/i;
+const TOP = /^(\.git|package\.json|deno\.jsonc?|pubspec\.yaml|cargo\.toml|go\.mod|pyproject\.toml|requirements\.txt|composer\.json|gemfile|build\.gradle(\.kts)?|pom\.xml|package\.swift|index\.(html?|php)|.+\.(xcodeproj|xcworkspace|sln|csproj|uproject))$/i, ONE = /^(readme(\..+)?|makefile|justfile|cmakelists\.txt|(docker-)?compose\.ya?ml|\.gitignore|film\.json|settings\.gradle(\.kts)?|gradlew(\.bat)?|(pnpm-workspace|melos)\.yaml|(lerna|nx|turbo|rush)\.json|go\.work|.+\.css)$/i;
 // the halves of one product, each with a package of its own
 const HALF = /^(front-?end|back-?end|server|client|api|web|web-?site|site|www|apps?|mobile|ios|android|desktop|admin|dashboard|landing|docs?|shared|common|core|ui|libs?|packages|services?|functions|workers?|infra|cms|db|database|scripts|tools|extension)$/i;
 const names = (d) => { try { return fs.readdirSync(d, { withFileTypes: true }); } catch { return []; } }, changed = (...F) => Math.max(0, ...F.map((f) => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } })), isTop = (L) => L.some((e) => TOP.test(e.name));
@@ -139,7 +139,7 @@ export function inside(dir) {
     // a product may lie one folder deeper, beside its papers
     if (!isTop(L) && !L.slice(0, 60).some((x) => x.isDirectory() && !ASIDE.test(x.name + '/') && isTop(names(path.join(d, x.name))))) continue;
     const g = path.join(d, '.git'), git = L.some((x) => x.name === '.git'); let own = git ? g : d; if (git) try { own = real(path.resolve(d, /^gitdir:\s*(.+?)\s*$/m.exec(fs.readFileSync(g, 'utf8'))[1]).replace(/[\\/]worktrees[\\/][^\\/]+[\\/]?$/, '')); } catch { /* a folder: it is the checkout itself */ }
-    const x = { dir: d, name: e.name, git, isMain: own === g, at: git ? changed(...[own, ...names(path.join(own, 'worktrees')).map((y) => path.join(own, 'worktrees', y.name))].flatMap((y) => [path.join(y, 'index'), path.join(y, 'logs/HEAD')])) : changed(d, ...L.slice(0, 60).map((y) => path.join(d, y.name))) }, was = found.get(own); if (!was || (x.isMain && !was.isMain) || (!was.isMain && x.name < was.name)) found.set(own, x); }
+    const x = { dir: d, name: e.name, git, isMain: own === g, at: (git && changed(...[own, ...names(path.join(own, 'worktrees')).map((y) => path.join(own, 'worktrees', y.name))].flatMap((y) => [path.join(y, 'index'), path.join(y, 'logs/HEAD')]))) || changed(d, ...L.slice(0, 60).map((y) => path.join(d, y.name))) }, was = found.get(own); if (!was || (x.isMain && !was.isMain) || (!was.isMain && x.name < was.name)) found.set(own, x); }
   const day = (t) => new Date(t).setHours(0, 0, 0, 0), P = [...found.values()].sort((a, b) => day(b.at) - day(a.at) || b.git - a.git || b.at - a.at || (a.name < b.name ? -1 : 1)); if (P.filter((x) => !HALF.test(x.name)).length < 2) return null;
   return { dir: root, name: path.basename(root), projects: P.map(({ dir, name, at }) => ({ dir, name, days: Math.max(0, Math.round((day(Date.now()) - day(at)) / 864e5)) })) };
 }
