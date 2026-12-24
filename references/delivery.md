@@ -22,6 +22,8 @@ Edits belong to a thing's name and its seconds: when you rename the thing, move 
 
 Only after a clear yes. `TL final` processes the footage at full size, works out the motion blur, renders every frame, encodes 1080p60 plus a 720p copy and checks the file. On an ordinary laptop expect from 20 minutes to a few hours for 90 seconds, depending mostly on blur and footage; start it in the background and do not edit `src/` while it runs. If it stops, run it again: finished frames are kept. Free disk space needed: about 5 GB.
 
+If the film belongs to a brand and a fact it was planned with has ended or was corrected since, `TL final` does not start and names it. Look for that fact in the pictures, the words and the voice, change them, show the preview again if anything visible changed, then `TL brand brief` and `TL final`.
+
 Someone with a faster machine or a render server can put their own command into `~/.throughline/local.json` as `"final"`; it then runs in place of the local render. The page follows a simple contract (`__setup`, `__frame(t)`, `__blur(t)`, `DUR`), so any renderer that opens a page and takes pictures will do.
 
 Afterwards run the check for page differences in review.md.
@@ -52,5 +54,6 @@ In the chat: the files, what was checked and what was not, and that somebody sho
 Then finish the job:
 
 - add this film's line to `~/.throughline/ledger.md`, in the columns of [ledger.md](ledger.md);
+- give the brand what `TL final` could not know about this film: `TL brand record --idea "..." --colours "#... #..." --handoff "..."`;
 - add new general preferences to `~/.throughline/taste.md`;
 - delete `work/` and, after asking, the raw footage. Keep `src/`, `docs/`, `audio/`, `assets/`, `film.json`, so the film can be changed later.

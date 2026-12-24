@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
   rules of its own. `tl brand` makes, shows and changes it. What Claude reads waits to be confirmed and never replaces what
   the person said; facts can end on a day; every change can be taken back. Projects can share a brand, two brands can be
   merged, and a film can have another brand than its project.
+- A film starts from its brand. `tl new` writes `docs/00_brand.md`: what the film may use, what is not confirmed, what has
+  ended, and what the earlier films did; logo and fonts are copied into the film. `tl brand brief` writes it anew.
+- `tl final` does not start while the film was planned with a fact that has ended or was corrected since. Once the film is
+  finished it writes it into the brand; `tl brand record` adds its idea, colours and handoff.
 
 ## [0.5.0] - 2026-12-23
 

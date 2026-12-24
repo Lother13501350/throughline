@@ -179,6 +179,11 @@ What you say holds. What Claude finds out by itself waits for you to confirm it,
 brings back what you took out. `tl brand undo` takes back the last
 change to this project's brand.
 
+Every new film in the project starts from this folder. `docs/00_brand.md` in the film says what it may use, and lists
+apart from that what you have not confirmed and what has ended; the film neither says nor shows those. If a fact ends
+between the preview and the final, `tl final` names it and does not start. A finished film adds itself to the brand's
+list, so that the next one does something else.
+
 A project remembers its brand, and several projects can share one. The folder is not in the project, so it does not get
 into your repository, and it stays on your computer.
 
@@ -198,7 +203,7 @@ Run them in a film's folder as `node <skill>/tools/tl.mjs <command>`. The agent 
 | `blur`, `render`, `encode`, `final` | motion blur per frame, all frames, MP4 and a 720p copy, then `qc` |
 | `same`, `qc` | compare two renders; check the finished file |
 | `vo-find`, `vo-mix`, `vo-join` | find phrases in a recording, place and mix them, add them to the film |
-| `brand` | the folder of this project's brand: `new`, `set`, `add`, `confirm`, `drop`, `list`, `use`, `merge`, `hide`, `undo` |
+| `brand` | the folder of this project's brand: `new`, `set`, `add`, `confirm`, `drop`, `list`, `use`, `merge`, `hide`, `undo`; in a film, `brief` and `record` |
 | `setup`, `doctor`, `selftest` | install, check, test |
 | `update` | is there a newer version, and what changed; `update --now` installs it |
 
@@ -211,7 +216,7 @@ src/kit.js       the drawing kit
 src/look.js      this film's world: colours, materials, objects
 src/film.js      draw(t): the film as a function of time
 audio/sound.py   the soundtrack, built in code
-docs/            idea, storyboard, sources
+docs/            what the brand allows, idea, storyboard, sources
 ```
 
 ## Configuration

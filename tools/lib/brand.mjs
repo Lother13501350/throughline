@@ -40,7 +40,7 @@ export const ids = () => { try { return fs.readdirSync(BRANDS, { withFileTypes: 
 // "#FF4A1C" for a colour, { text } for a rule: a person writing the file by hand may leave the braces out
 const entryOf = (k, x) => (typeof x === 'string' ? { [LISTS[k][0]]: x } : x);
 // how an entry, or a word, is remembered once the person took it out
-const mark = (k, x) => `${k}:${x.file ?? x.hex ?? fold(x[LISTS[k][0]])}`, markWord = (k, v) => `${k}:${fold([v].flat().join(' > '))}`;
+const mark = (k, x) => `${k}:${x.file ?? x.hex ?? (k === 'films' ? x.folder : undefined) ?? fold(x[LISTS[k][0]])}`, markWord = (k, v) => `${k}:${fold([v].flat().join(' > '))}`;
 
 export function load(id) {
   const file = fileOf(id), b = json(file); if (b === null) return stop(`there is no brand "${id}"`);
@@ -58,6 +58,10 @@ const files = (b) => Object.keys(DIRS).flatMap((k) => b[k].filter((x) => x.file)
 const saved = (b) => { const known = ['v', ...WORDS, 'flow', ...Object.keys(LISTS), 'check', 'gone', 'hidden', 'into'], full = (x) => x !== undefined && x !== '' && x !== false && !(Array.isArray(x) && !x.length); return Object.fromEntries([...known, ...Object.keys(b).filter((k) => !known.includes(k))].filter((k) => full({ ...b, v: FORMAT }[k])).map((k) => [k, k === 'v' ? FORMAT : b[k]])); };
 // files that lie in its folders and do not count, because they were taken out or replaced
 export const aside = (id, b) => b.gone.filter((g) => Object.entries(DIRS).some(([k, dir]) => g.startsWith(`${k}:${dir}/`))).map((g) => g.slice(g.indexOf(':') + 1)).filter((f) => fileThere(id, f));
+// what waits for the person: the places, by the names that confirm and drop take
+export const waiting = (b) => [...b.check, ...Object.keys(LISTS).flatMap((k) => b[k].flatMap((x, i) => (x.check ? [`${k}.${i + 1}`] : [])))];
+// a path without the person's name in it, for pages that may end up in a repository
+export const home = (p) => { const r = path.relative(os.homedir(), p); return r && !r.startsWith('..') && !path.isAbsolute(r) ? slashes(path.join('~', r)) : p; };
 export const fileThere = (id, file) => fs.existsSync(path.join(folder(id), file));
 
 // the folder's name: letters and digits of any script, and never a name that Windows keeps for itself
@@ -88,7 +92,7 @@ const filmJson = (film) => { const f = path.join(film, 'film.json'), t = readTex
 // the brand of a place: the film's own, else the one of the nearest folder that has one. A hidden brand is not used.
 export function brandOf(at = where()) {
   const own = at.film && filmJson(at.film)[2].brand, P = projects(), dir = up(at.here).find((d) => ids().includes(P[d]));
-  const id = own ? find(String(own)) : P[dir]; if (!id) return own ? { missing: String(own), by: 'film' } : null;
+  const id = own ? (ids().includes(own) ? own : find(String(own))) : P[dir]; if (!id) return own ? { missing: String(own), by: 'film' } : null;
   const to = follow(id); return { id: to, by: own ? 'film' : 'project', hidden: !!load(to).hidden };
 }
 
@@ -115,7 +119,7 @@ function change(what, fn) {
     return out; });
 }
 // one brand: a file that was listed and no longer is stays in its folder, and must not count again by lying there
-const edit = (id, what, fn) => change(what, (write) => { const b = load(id), had = files(b), out = fn(b); settle(id, b, had); write(fileOf(id), saved(b)); return out; });
+export const edit = (id, what, fn) => change(what, (write) => { const b = load(id), had = files(b), out = fn(b); settle(id, b, had); write(fileOf(id), saved(b)); return out; });
 function settle(id, b, had) { const now = files(b), listed = new Set(now.map((f) => path.join(folder(id), f.slice(f.indexOf(':') + 1))));
   // what was copied in and then lost against what the person has must not lie there as if they had dropped it in
   copies = copies.filter((f) => { if (!f.startsWith(folder(id) + path.sep) || listed.has(f)) return true; fs.rmSync(f, { force: true }); return false; });
@@ -135,6 +139,7 @@ export function undo(id, dirs = []) {
 
 // ── what goes into a brand ──
 export const hex = (s) => { const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(text(s)); return m ? '#' + (m[1].length === 3 ? [...m[1]].map((c) => c + c).join('') : m[1]).toUpperCase() : null; };
+export const hexes = (v) => [...new Set((typeof v === 'string' ? v.split(/[\s,]+/) : Array.isArray(v) ? v : []).map(hex))].filter(Boolean);
 const isDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s + 'T00:00:00Z').toISOString().startsWith(s);
 // whole numbers in the proportion of `weights` that add up to `total`, none of them 0; one without a weight counts as little as the smallest
 export function shares(weights, total = 100) {
@@ -149,7 +154,7 @@ const tidyColours = (b) => { const C = b.colours, s = shares(C.map((c) => Number
 function entry(k, x0, at, bad, out) {
   const x = entryOf(k, x0), e = {}; if (!isMap(x)) { bad.push(`${at} is not something a brand can hold`); return null; }
   for (const [n, v] of Object.entries(x)) if (n === 'check' || v === null || v === undefined || v === '') continue; else if (LISTS[k].includes(n)) e[n] = typeof v === 'string' ? text(v) : v; else out.push(`${at}.${n}`);
-  const main = LISTS[k][0], list = (v) => (Array.isArray(v) ? [...new Set(v.map(hex))].filter((c) => c && c !== e.hex) : []);
+  const main = LISTS[k][0], list = (v) => hexes(v).filter((c) => c !== e.hex);
   if (typeof e[main] !== 'string' || !e[main]) { bad.push(`${at} has no ${main}`); return null; }
   for (const n of ['use', 'name', 'what', 'source', 'idea', 'handoff']) if (e[n] !== undefined && typeof e[n] !== 'string') bad.push(`${at}.${n} should be a few words`);
   if (k === 'colours') { const h = hex(e.hex); if (!h) bad.push(`${at}: "${e.hex}" is not a colour like #FF4A1C`); e.hex = h; if (e.share !== undefined && !((e.share = Number(String(e.share).replace(/\s*%$/, ''))) > 0 && e.share <= 100)) bad.push(`${at}: its share of the screen is a number from 1 to 100`); if (e.near) e.near = list(e.near); }
@@ -167,7 +172,7 @@ function bring(id, k, src, base, at) {
   for (let n = 1; ; n++) { const called = (n > 1 ? `${name}-${n}` : name) + p.ext, f = path.join(to, called); if (!fs.existsSync(f)) { copies.push(f); fs.copyFileSync(from, f); } else if (!equalFiles(from, f)) continue; return `${DIRS[k]}/${called}`; }
 }
 // is it the same thing, told again?
-const twin = { logos: (a, b) => a.file === b.file || (!!a.use && same(a.use, b.use)), colours: (a, b) => a.hex === b.hex || (!!a.name && same(a.name, b.name)), type: (a, b) => (a.use && b.use ? same(a.use, b.use) : same(a.family, b.family)), facts: (a, b) => same(a.text, b.text), materials: (a, b) => a.file === b.file, films: (a, b) => same(a.name, b.name) && (!a.date || !b.date || a.date === b.date), rules: (a, b) => same(a.text, b.text) };
+const twin = { logos: (a, b) => a.file === b.file || (!!a.use && same(a.use, b.use)), colours: (a, b) => a.hex === b.hex || (!!a.name && same(a.name, b.name)), type: (a, b) => (a.use && b.use ? same(a.use, b.use) : same(a.family, b.family)), facts: (a, b) => same(a.text, b.text), materials: (a, b) => a.file === b.file, films: (a, b) => (a.folder && b.folder ? a.folder === b.folder : same(a.name, b.name) && (!a.date || !b.date || a.date === b.date)), rules: (a, b) => same(a.text, b.text) };
 const bare = ({ check, ...x }) => x;
 export const label = (x) => x.text ?? x.name ?? x.use ?? x.what ?? x.family ?? x.file ?? x.hex;
 
@@ -234,13 +239,18 @@ export function confirm(id, places) {
 export function drop(id, places) {
   return edit(id, `${nameOf(id)}: took out ${places.join(' ')}`, (b) => { const S = places.map((p) => there(b, p)), gone = new Set();
     for (const { k, i, field } of S) if (field) { if (field === LISTS[k][0]) stop(`Without its ${field} nothing is left: drop ${k}.${i + 1} instead.`); delete b[k][i][field]; } else if (i !== undefined) gone.add(b[k][i]); else if (k in LISTS) b[k].forEach((x) => gone.add(x)); else if (k === 'name') stop('A brand keeps its name.'); else if (b[k].length) { b.gone.push(markWord(k, b[k])); b[k] = k === 'flow' ? [] : ''; b.check = b.check.filter((x) => x !== k); }
-    for (const k in LISTS) { b.gone.push(...b[k].filter((x) => gone.has(x)).map((x) => mark(k, x))); b[k] = b[k].filter((x) => !gone.has(x)); } tidyColours(b); });
+    for (const k in LISTS) { b.gone.push(...b[k].filter((x) => gone.has(x)).flatMap((x) => (k === 'films' ? [mark(k, x), mark(k, { name: x.name })] : [mark(k, x)]))); b[k] = b[k].filter((x) => !gone.has(x)); } tidyColours(b); });
 }
 
 // ── brands and projects ──
 export const use = (id, dir) => change(id ? `${nameOf(id)}: used by ${path.basename(dir)}` : `${path.basename(dir)}: uses no brand`, (write) => { const { [dir]: _, ...rest } = projects(); write(PROJECTS, id ? { ...rest, [dir]: id } : rest); });
 // a film with a brand of its own, whatever its project uses; kept in the film, so it is not among the steps back
-export function useInFilm(id, film) { const [f, t, { brand, ...rest }] = filmJson(film); store(f, JSON.stringify(id ? { ...rest, brand: id } : rest, null, /^\s*\{\s*\n( +|\t)/.exec(t)?.[1] ?? 1) + '\n'); }
+export function useInFilm(id, film) {
+  const [f, t, { brand, ...rest }] = filmJson(film), want = id ? { brand: id, ...rest } : rest, pad = /^\s*\{\s*\n([ \t]+)/.exec(t)?.[1] ?? ' '; if ((brand ?? null) === id) return;
+  // its own line at the top; the rest of the file keeps the shape it was written in
+  const bare = t.replace(/^(\s*\{)\s*"brand"\s*:\s*(?:"(?:[^"\\]|\\.)*"|[^,}\]"]*)\s*(?:,|(?=\}))/, '$1'), next = id ? bare.replace('{', () => `{\n${pad}"brand": ${JSON.stringify(id)}${Object.keys(rest).length ? ',' : '\n'}`) : bare;
+  let ok = false; try { ok = JSON.stringify(JSON.parse(next)) === JSON.stringify(want); } catch { /* written in another shape */ } store(f, ok ? next : JSON.stringify(want, null, pad) + '\n');
+}
 export const hide = (id, on) => edit(id, `${nameOf(id)}: ${on ? 'hidden' : 'brought back'}`, (b) => { b.hidden = on; if (!on) b.into = ''; });
 // What a has and b does not goes into b, and a is put away. Where both have something b's stays, unless only a's is confirmed.
 export function merge(a, b) {

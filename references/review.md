@@ -29,7 +29,7 @@ Each of three roles judges the film on its own, in writing, with the time of the
 7. Sound off: can a stranger say what is special about this product?
 8. Which shot is the weakest? (There always is one. Improve it.)
 9. Do the first five seconds reach the level of the best five?
-10. Is every claim on the product's page today? Does it share its look with a film in the ledger?
+10. Is every claim on the product's page today, and none of them listed as not confirmed or not true any more in `docs/00_brand.md`? Does it share its look with a film in the ledger?
 
 ### Motion Design Director
 

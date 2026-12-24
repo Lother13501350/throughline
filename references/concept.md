@@ -1,5 +1,24 @@
 # Research and idea
 
+## 0. What is known already
+
+If the film has a `docs/00_brand.md`, begin there. What it lists as confirmed is the person's word: build on it, and spend the research on what is missing and on what may have changed. Where the product's pages say something else today, tell the person; do not decide it for them. Leads under "Not confirmed" are worth checking first. Do not repeat the idea, the colours or the handoff of the earlier films it names.
+
+When the research is done, hand what you found to the brand, with files by their path, and let it wait for the person: `TL brand read work/found.json`. Every key may be left out:
+
+```json
+{
+  "say": "MOH-tee-ark", "what": "...", "who": "...", "apart": "...", "flow": ["open it", "..."],
+  "logos": [{ "file": "../research/icon.svg", "use": "icon" }],
+  "colours": [{ "hex": "#FF4A1C", "name": "Main", "share": 25 }],
+  "type": [{ "family": "Geist", "use": "Headings", "weight": "700" }],
+  "line": "a sentence in its voice", "tone": "...",
+  "facts": [{ "text": "Free until spring", "until": "2027-03-31", "source": "https://..." }]
+}
+```
+
+A fact is something a film could state: a number, a promise, an offer. Give its last day if it has one, and the address you read it at.
+
 ## 1. What does it really give?
 
 Read the product's own pages: home, features, pricing, changelog or newsroom, docs, store listing, onboarding. Use a browser if the page is built by script. Write down only what is live today, with the address and the date you read it. Things to look for:

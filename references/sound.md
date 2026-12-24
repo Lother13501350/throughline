@@ -32,7 +32,7 @@ Write the script after the preview is approved, from the real timing.
 - Spoken language, in the language of the market, checked by reading it aloud: contractions, half sentences, "uh", a breath, at most two laughs in the whole film.
 - Deliver it in blocks of one mood each. If the person uses a speech generator, give each block its style in **one adjective**, and the pauses in the notation their tool understands. Put each block in its own copyable code block in the chat, not in a file.
 - Pauses do not need to be exact: the cut sets the time. Ask for clear gaps between phrases.
-- Unsure how the name is pronounced? Ask. If it must be guessed, say so, and give a spelling that forces the sound.
+- How the name is said may stand in `docs/00_brand.md`. If not, and you are unsure, ask, and keep the answer: `TL brand set say "..."`. If it must be guessed, say so, and give a spelling that forces the sound.
 
 When the recording arrives:
 

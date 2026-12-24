@@ -6,18 +6,18 @@
 // tl brand add <list> <value>     one more: logos, colours, type, facts, materials, films, rules   (--until 2026-12-31, --use, --name, --share ...)
 // tl brand read <found.json|->    what Claude found out; it waits to be confirmed and never replaces what the person said
 // tl brand confirm <place ...|all>     tl brand drop <place ...>
+// tl brand brief                  in a film's folder: docs/00_brand.md, what this film may use and what not; logo and fonts go to assets/brand
+// tl brand record                 in a film's folder: its line in the brand   (--idea --colours --handoff; `tl final` does the rest by itself)
 // tl brand merge <brand> <into>   tl brand hide <brand>   tl brand unhide <brand>   tl brand undo
 // Every command takes --brand <name> for another brand than this project's. Nothing here leaves the computer.
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { opts } from './lib/core.mjs';
-import { LISTS, listName, load, ids, need, nameOf, folder, fileThere, aside, ended, where, projects, brandOf, create, give, set, confirm, drop, use, useInFilm, hide, merge, undo, stop } from './lib/brand.mjs';
+import { LISTS, listName, load, ids, need, nameOf, folder, fileThere, aside, ended, home, waiting, where, projects, brandOf, create, give, set, confirm, drop, use, useInFilm, hide, merge, undo, stop } from './lib/brand.mjs';
+import { brandOfFilm, brief, record, tellBrief, tellRecord } from './lib/brief.mjs';
 const argv = process.argv.slice(2), o = opts(argv), [cmd = 'show', ...rest] = o._;
 // `use --film fofun` means the same as `use fofun --film`
 for (const f of ['film', 'here']) if (typeof o[f] === 'string') { rest.push(o[f]); o[f] = true; }
-const home = (p) => { const r = path.relative(os.homedir(), p); return r && !r.startsWith('..') && !path.isAbsolute(r) ? path.join('~', r) : p; };
 const HOW = 'tl brand new "Name"  starts one,  tl brand use <brand>  takes one there is';
 
-// what waits: the places, by the names that confirm and drop take
-const waiting = (b) => [...b.check, ...Object.keys(LISTS).flatMap((k) => b[k].flatMap((x, i) => (x.check ? [`${k}.${i + 1}`] : [])))];
 function show(id, by) {
   const b = load(id), W = waiting(b), out = [], row = (n, v, ask) => out.push(`  ${n.padEnd(20)} ${v}${ask ? '   [to check]' : ''}`), word = (n, k) => { if (b[k].length) row(n, [b[k]].flat().join('  >  '), b.check.includes(k)); };
   const list = (k, f) => b[k].forEach((x, i) => { const [n, ...more] = f(x), lost = x.file && !fileThere(id, x.file); row(`${k}.${i + 1}`, [n, ...more].filter(Boolean).join('   ') + (lost ? '   (the file is gone)' : ''), x.check); });
@@ -29,7 +29,7 @@ function show(id, by) {
   part('Voice', () => { word('line', 'line'); word('tone', 'tone'); word('narrator', 'narrator'); });
   part('Facts', () => list('facts', (x) => [x.text, x.until && (ended(x) ? `(ended ${x.until}: do not use)` : `(until ${x.until})`), x.source && `from ${x.source}`]));
   part('Materials', () => list('materials', (x) => [x.what, x.file, x.source && `from ${x.source}`]));
-  part('Films', () => list('films', (x) => [x.name, x.idea, x.colours?.join(' '), x.handoff, x.length, x.date, x.folder]));
+  part('Films', () => list('films', (x) => [x.name, x.idea, x.colours?.join(' '), x.handoff, x.length > 0 ? `${Math.round(x.length)} s` : x.length, x.date, x.folder && home(x.folder)]));
   part('Only for this brand', () => list('rules', (x) => [x.text]));
   const off = aside(id, b); if (off.length) out.push('', `In its folder, but taken out or replaced: ${off.join(', ')}\nTo have one count again:  tl brand add logos|materials <file>,  tl brand add type <family> --file <file>`);
   out.push('', W.length ? `To check with the person: ${W.join(' ')}\nUntil then these are guesses.  tl brand confirm <place ...|all>   tl brand set <place> "..."   tl brand drop <place ...>` : 'Nothing waits to be checked.'); console.log(out.join('\n'));
@@ -56,6 +56,8 @@ const DO = {
   read() { want(1, 'tl brand read <found.json|->'); const id = current(), f = rest[0]; let t, d; try { t = fs.readFileSync(f === '-' ? 0 : f, 'utf8'); } catch { stop(`There is no file ${f}`); } try { d = JSON.parse(t.replace(/^\uFEFF/, '')); } catch (e) { stop(`${f} is not valid JSON: ${e.message}`); } told(id, give(id, d, f === '-' ? process.cwd() : path.dirname(path.resolve(f)), false)); },
   confirm() { want(1, 'tl brand confirm <place ...|all>'); const id = current(), n = confirm(id, rest), W = waiting(load(id)).length; console.log(`${nameOf(id)}: ${n} confirmed${W ? `, ${W} still to check` : ', nothing waits to be checked'}.`); },
   drop() { want(1, 'tl brand drop <place ...>'); const id = current(); drop(id, rest); console.log(`${nameOf(id)}: taken out. To have it back:  tl brand undo`); },
+  brief() { const { film } = where(); if (!film) stop('Run this in a film folder.'); const id = current(); tellBrief(id, brief(id, film)); },
+  record() { const { film } = where(); if (!film) stop('Run this in a film folder.'); if (!brandOfFilm(film)) current(); const more = Object.fromEntries(['idea', 'colours', 'handoff'].filter((k) => typeof o[k] === 'string').map((k) => [k, o[k].trim()])); tellRecord(record(film, JSON.parse(fs.readFileSync(path.join(film, 'film.json'), 'utf8')), more)); },
   merge() { want(2, 'tl brand merge <brand> <into>'); const [a, b] = rest.map(need); for (const x of [a, b]) if (load(x).hidden) stop(`${nameOf(x)} is ${load(x).into ? 'merged into another brand already' : 'hidden'}.`); merge(a, b); console.log(`${nameOf(a)} is now part of ${nameOf(b)}, and so are its projects. To have both back:  tl brand undo`); },
   hide() { want(1, 'tl brand hide <brand>'); const id = need(rest.join(' ')); hide(id, true); console.log(`${nameOf(id)} is hidden and not used; its folder stays.  tl brand unhide "${nameOf(id)}"`); },
   unhide() { want(1, 'tl brand unhide <brand>'); const id = need(rest.join(' ')); hide(id, false); console.log(`${nameOf(id)} is back.`); },

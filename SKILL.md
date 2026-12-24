@@ -73,13 +73,19 @@ The person has a `taste.md` and a `ledger.md` of their own, which outlast every 
 - **They tell you something about the brand:** `TL brand set` or `add`, in their words.
 - **You found it yourself** (their site, their code): write it as JSON and hand it over with `TL brand read`. It waits for them, marked "to check". Ask about it in the chat, in one go, and run `TL brand confirm` or `drop` with their answers. Never confirm for them: the folder is worth something only because what is confirmed in it is true.
 
+A film in a project with a brand starts from it, not from zero. `TL new` writes `docs/00_brand.md`: what this film may use, what nobody has confirmed, what is not true any more, and what the brand's earlier films did. Read it before step 1. `TL brand brief` writes it anew, for a film that began without one or after the brand has changed.
+
+- **A fact that is not confirmed, or has ended, is neither said nor shown**, however good it would look. If they have not answered by the time the words are set, leave it out and say so with the preview.
+- **What the research found** goes into the folder too (format in [references/concept.md](references/concept.md)). Show what waits together with the storyboard, as one short list to say yes or no to.
+- **No brand yet:** offer once, with the storyboard, to keep what the research found for their next film.
+
 ## The process
 
 Read the reference for a step when you reach it, not before.
 
 | Step | You make | Read |
 |---|---|---|
-| 1 Research | `docs/01_concept.md`: the value in one sentence, the core flow, the real logo and its geometry, notes from studying the craft | [references/concept.md](references/concept.md) |
+| 1 Research | from `docs/00_brand.md`, if there is one; `docs/01_concept.md`: the value in one sentence, the core flow, the real logo and its geometry, notes from studying the craft | [references/concept.md](references/concept.md) |
 | 2 Idea | `docs/01_concept.md`: the world (metaphor, interface or both), four gates, the mapping, the rules of the picture | same |
 | 3 Design | `docs/03_design.md`: art direction; the interface design system if the film has one | [references/art-direction.md](references/art-direction.md), [references/interface.md](references/interface.md) |
 | 4 Storyboard | `docs/02_storyboard.md`: shots with every field, handoffs, logo geometry planted, words, voice draft | [references/storyboard.md](references/storyboard.md) |
@@ -101,7 +107,7 @@ Send the one-sentence value, the core flow, the chosen world and the storyboard 
 
 ### Every film is new
 
-The method repeats; the film must not. `TL new` deliberately brings an empty drawing kit: easing, paths, type, footage, depth, and no look at all. Before choosing a world, read both ledgers; afterwards add a line for this film to `~/.throughline/ledger.md`. If the new film shares its world's field, its dominant colour or its signature transition with a line in there, choose again.
+The method repeats; the film must not. `TL new` deliberately brings an empty drawing kit: easing, paths, type, footage, depth, and no look at all. Before choosing a world, read both ledgers; afterwards add a line for this film to `~/.throughline/ledger.md`, and `TL brand record` its idea, colours and signature transition, so that the brand's next film does something else. If the new film shares its world's field, its dominant colour or its signature transition with a line in there, choose again.
 
 ### Be honest about what you know
 

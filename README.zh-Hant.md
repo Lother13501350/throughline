@@ -139,6 +139,8 @@ node ~/.claude/skills/throughline/tools/tl.mjs selftest
 
 你說的直接算數。Claude 自己查到的會先等你確認，不會蓋掉你說過的，也不會把你刪掉的加回來。`tl brand undo` 會復原這個專案的品牌最近一次修改。
 
+之後在這個專案做的每部新片都從這個資料夾開始。影片裡的 `docs/00_brand.md` 會寫明這部片能用什麼，並另外列出你還沒確認的和已經過期的；那些不會說，也不會出現在畫面上。如果有事實在預覽之後、正式版之前過期，`tl final` 會指出是哪一條，先不開始。影片做完會自己加進品牌的影片清單，下一部就不會重複。
+
 專案會記得自己用哪個品牌，幾個專案也可以共用同一個。這個資料夾不在專案裡，所以不會跟著專案傳上 GitHub，只留在你的電腦上。
 
 ## 工具
@@ -157,7 +159,7 @@ node ~/.claude/skills/throughline/tools/tl.mjs selftest
 | `blur`、`render`、`encode`、`final` | 每格動態模糊、算出所有畫格、MP4 加 720p 版本，最後 `qc` |
 | `same`、`qc` | 比較兩次算圖；檢查成品檔案 |
 | `vo-find`、`vo-mix`、`vo-join` | 找出錄音裡的句子、擺放混音、加到影片上 |
-| `brand` | 這個專案的品牌資料夾：`new`、`set`、`add`、`confirm`、`drop`、`list`、`use`、`merge`、`hide`、`undo` |
+| `brand` | 這個專案的品牌資料夾：`new`、`set`、`add`、`confirm`、`drop`、`list`、`use`、`merge`、`hide`、`undo`；在影片資料夾裡還有 `brief` 和 `record` |
 | `setup`、`doctor`、`selftest` | 安裝、檢查、測試 |
 | `update` | 有沒有新版、改了什麼；`update --now` 才會安裝 |
 
