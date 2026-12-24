@@ -127,3 +127,18 @@ export const threeGrounds = (c: Cover): string =>
 // a word set in the brand's typeface, where this computer has it
 export const sample = (family: string, weight: string): string =>
   svg(130, 62, `<text x="0" y="48" fill="${INK}" font-family="'${esc(family.replace(/['"\\]/g, ''))}',sans-serif" font-weight="${/^\d+$/.test(weight) ? weight : /black|heavy/i.test(weight) ? 900 : /bold/i.test(weight) ? 700 : /light/i.test(weight) ? 300 : 500}" font-size="50" letter-spacing="-1">Aa</text>`)
+
+// ── what was read out of a project or a site ──
+const LETTERS = "Geist,'Helvetica Neue',Arial,'Noto Sans TC','PingFang TC',sans-serif"
+// how many colours there are, as large as the panel allows
+export const bigNumber = (n: number): string => svg(String(n).length * 44 + 4, 62, `<text x="-3" y="57" fill="${INK}" font-family="${LETTERS}" font-size="76" font-weight="500" letter-spacing="-3">${n}</text>`)
+// Many colours become one: the squares slide into the large one, which grows and gets its name. Played once.
+export const gather = (hex: string, name: string, all: string[], isPlaying: boolean): string => {
+  const chips = isPlaying ? all.slice(0, 18).map((h, i) => `<rect class="c" x="${78 + (i % 9) * 24}" y="${4 + Math.floor(i / 9) * 30}" width="21" height="21" fill="${h}"/>`).join('') : ''
+  const style = isPlaying ? `<style>.w{transform-origin:0 0;animation:w .45s cubic-bezier(.65,0,.35,1)}.c{animation:c .45s cubic-bezier(.65,0,.35,1) forwards}.n{animation:n .42s .12s backwards}@keyframes w{from{transform:scaleX(.372)}}@keyframes c{to{transform:translateX(-70px);opacity:0}}@keyframes n{0%,40%{opacity:0}}@media (prefers-reduced-motion:reduce){.w,.n{animation:none}.c{display:none}}</style>` : ''
+  const edge = isHex(hex) && contrast(hex, NIGHT) < 1.3 ? ` stroke="${LINE}"` : ''
+  return svg(300, 60, `${style}<rect width="300" height="60" fill="${NIGHT}"/>${chips}<rect class="w" x=".5" y=".5" width="171" height="59" fill="${isHex(hex) ? hex : LINE}"${edge}/><g class="n" font-family="${LETTERS}"><text x="186" y="26" fill="${INK}" font-size="14" font-weight="600">${esc(name)}</text><text x="186" y="46" fill="${MUTED}" font-family="ui-monospace,Menlo,Consolas,monospace" font-size="13">${esc(hex)}</text></g>`)
+}
+// a logo on the brand's own ground
+export const plate = (png: string, ground: string, w: number, h: number): string =>
+  svg(w, h, `<rect x=".5" y=".5" width="${w - 1}" height="${h - 1}" fill="${isHex(ground) ? ground : NIGHT}" stroke="${LINE}"/>${picture(png, 6, 6, w - 12, h - 12, 'preserveAspectRatio="xMidYMid meet"')}`)

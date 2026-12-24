@@ -135,9 +135,11 @@ node ~/.claude/skills/throughline/tools/tl.mjs selftest
 | 影片 | 每部片講什麼、長什麼樣子 |
 | 只給這個品牌的規則 | 其他品牌不適用的規則 |
 
-在側邊面板按 **設定**，會看到每個品牌各有一個資料夾。按一下打開，按裡面任何一行就能改；Claude 自己填的地方，按 **確認** 才算數。資料夾下面可以選每個專案用哪個品牌。兩個品牌可以合併，用不到的可以隱藏，剛做的動作按 **復原** 就會退回。
+第一次在側邊面板打開 **設定** 時，Throughline 已經先讀過你的專案。它會告訴你總共找到幾種顏色、建議留下哪幾種，也會列出標誌和字體；只出現在警告畫面的顏色，還有和這幾種都不像的零星顏色，不會放進來。想改留別的顏色，按那個小方塊就好，選好再存檔。沒存之前，什麼都不會留下。產品對自己的介紹也會一起帶進來，等你確認才算數。要加另一個品牌，就按 **新品牌**，貼上像 `example.com` 這樣的網址，或輸入資料夾名稱。
 
-也可以直接跟 Claude 說，例如「幫這個專案建一個品牌資料夾」「我們的名字唸 MOH-tee-ark」，或自己在專案資料夾裡執行 `tl brand`。檔案可以直接丟進品牌的 `logo`、`fonts` 和 `materials` 資料夾。
+之後打開 **設定**，會看到每個品牌各有一個資料夾。按一下打開，按裡面任何一行就能改；Claude 自己填的地方，按 **確認** 才算數。資料夾下面可以選每個專案用哪個品牌。兩個品牌可以合併，用不到的可以隱藏，剛做的動作按 **復原** 就會退回。
+
+也可以直接跟 Claude 說，例如「用我們的網站建一個品牌資料夾」「我們的名字唸 MOH-tee-ark」，或自己在專案資料夾裡執行 `tl brand`。檔案可以直接丟進品牌的 `logo`、`fonts` 和 `materials` 資料夾。
 
 你說的直接算數。Claude 自己查到的會先等你確認，不會蓋掉你說過的，也不會把你刪掉的加回來。`tl brand undo` 會復原這個專案的品牌最近一次修改。
 
@@ -161,7 +163,7 @@ node ~/.claude/skills/throughline/tools/tl.mjs selftest
 | `blur`、`render`、`encode`、`final` | 每格動態模糊、算出所有畫格、MP4 加 720p 版本，最後 `qc` |
 | `same`、`qc` | 比較兩次算圖；檢查成品檔案 |
 | `vo-find`、`vo-mix`、`vo-join` | 找出錄音裡的句子、擺放混音、加到影片上 |
-| `brand` | 這個專案的品牌資料夾：`new`、`set`、`add`、`confirm`、`drop`、`list`、`use`、`merge`、`hide`、`undo`；在影片資料夾裡還有 `brief` 和 `record` |
+| `brand` | 這個專案的品牌資料夾：`find`（看專案或網站寫了哪些品牌資料）、`new`、`read`、`set`、`add`、`confirm`、`drop`、`list`、`use`、`merge`、`hide`、`undo`；在影片資料夾裡還有 `brief` 和 `record` |
 | `setup`、`doctor`、`selftest` | 安裝、檢查、測試 |
 | `update` | 有沒有新版、改了什麼；`update --now` 才會安裝 |
 
@@ -198,7 +200,8 @@ node ~/.claude/skills/throughline/tools/tl.mjs selftest
 | 什麼時候 | 做什麼 |
 |---|---|
 | Claude Code 開著時 | 按鈕的程式會看 Claude 執行的指令和改的檔案，只用來判斷影片做到第幾步，記在 Claude Code 這次對話自己的狀態裡。 |
-| 打開面板的 **設定** 時 | 在你的電腦上執行 `tl brand`，讀寫 `~/.throughline/brands`，並把裡面的圖片和影片縮小後顯示在面板上。 |
+| 打開面板的 **設定** 時 | 在你的電腦上執行 `tl brand`，讀寫 `~/.throughline/brands`，並把裡面的圖片和影片縮小後顯示在面板上。還沒有任何品牌時，也會讀專案自己的檔案，找出標誌、顏色、字體和介紹文字，不會改動任何一個檔案。 |
+| 從網站讀取品牌時 | 用無介面瀏覽器打開那個網址，沒有瀏覽器就直接抓網頁和樣式表，和一般訪客一樣。網站的標誌會下載到 `~/.throughline/found`，存成品牌時才複製進品牌資料夾。 |
 | 按下 **Make** | 把一段寫好的要求放進輸入框送給 Claude，和你自己打字一樣。 |
 | 在預覽裡按 **交給 Claude** | 網頁把你的修改清單交給本機 `127.0.0.1` 的伺服器，存成影片資料夾的 `work/asked.json`，再由按鈕當成一則訊息送給 Claude。不會傳給其他人。 |
 | `tl setup`，只跑一次 | 從 npm 把 `playwright-core`、`sharp` 裝進技能資料夾；從 PyPI 把 `numpy`、`scipy`、`opencv-python-headless`、`soundfile`、`certifi`，需要時加上 `onnxruntime`，裝進 `~/.throughline`。找不到 Chrome 或 Edge 時，從 Playwright 下載無介面的 Chromium。 |

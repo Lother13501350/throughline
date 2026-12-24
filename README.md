@@ -171,11 +171,17 @@ What you tell Claude about a brand can stay for the next film. Each brand has on
 | Films | what each film was about and looked like |
 | Only for this brand | rules that hold for no other |
 
-In the side panel, **Settings** shows one folder per brand. Press a folder to open it and any line in it to change it; press
+The first time you open **Settings** in the side panel, Throughline has already read your project. It shows how many colours
+it found and which few it would keep, with the logo and the typefaces. Colours that appear only on warnings, and odd ones
+that look like none of the few, are left out. Press a small square to keep that colour instead, then save. Nothing is kept
+until you do. The product's sentence about itself comes along too and waits for you to confirm it. For another brand, press
+**New brand** and paste an address such as `example.com`, or name a folder.
+
+After that, **Settings** shows one folder per brand. Press a folder to open it and any line in it to change it; press
 **Confirm** where Claude has filled something in by itself. Below the folders you choose which brand each project uses. Two
 brands can be merged, a brand you no longer need can be hidden, and **Undo** takes back what you just did.
 
-You can also tell Claude, for example "make a brand folder for this project" or "our name is said MOH-tee-ark", or run
+You can also tell Claude, for example "make a brand folder from our website" or "our name is said MOH-tee-ark", or run
 `tl brand` yourself in the project's folder. Files can also be dropped straight into the brand's `logo`, `fonts` and `materials`
 folders.
 
@@ -207,7 +213,7 @@ Run them in a film's folder as `node <skill>/tools/tl.mjs <command>`. The agent 
 | `blur`, `render`, `encode`, `final` | motion blur per frame, all frames, MP4 and a 720p copy, then `qc` |
 | `same`, `qc` | compare two renders; check the finished file |
 | `vo-find`, `vo-mix`, `vo-join` | find phrases in a recording, place and mix them, add them to the film |
-| `brand` | the folder of this project's brand: `new`, `set`, `add`, `confirm`, `drop`, `list`, `use`, `merge`, `hide`, `undo`; in a film, `brief` and `record` |
+| `brand` | the folder of this project's brand: `find` (what a project or a website says about it), `new`, `read`, `set`, `add`, `confirm`, `drop`, `list`, `use`, `merge`, `hide`, `undo`; in a film, `brief` and `record` |
 | `setup`, `doctor`, `selftest` | install, check, test |
 | `update` | is there a newer version, and what changed; `update --now` installs it |
 
@@ -261,7 +267,8 @@ to its author: no usage figures, no film, no project files.
 | When | What it does |
 |---|---|
 | Claude Code is open | The button's code sees the shell commands and file edits Claude makes, only to tell which step the film has reached. It keeps that in Claude Code's own state for the session. |
-| You open **Settings** in the panel | `tl brand` runs on your computer: it reads and writes `~/.throughline/brands`, and the panel shows small copies of the pictures and clips in there. |
+| You open **Settings** in the panel | `tl brand` runs on your computer: it reads and writes `~/.throughline/brands`, and the panel shows small copies of the pictures and clips in there. While there is no brand yet, it also reads your project's own files for logo, colours, typefaces and words; it changes none of them. |
+| You read a brand from a website | Opens that address in a headless browser, or fetches the page and its stylesheets where there is none, as a visitor would. Its logo is downloaded to `~/.throughline/found`, and copied into the brand if you save it. |
 | You press **Make** | It puts a written request in the prompt box and sends it to Claude, as if you had typed it. |
 | You press **Send to Claude** in the preview | The page hands your list of changes to the local server on `127.0.0.1`, which writes it to the film's `work/asked.json`; the button then sends it to Claude as a message. Nothing goes to anyone else. |
 | `tl setup`, once | Installs `playwright-core` and `sharp` from npm into the skill folder, and `numpy`, `scipy`, `opencv-python-headless`, `soundfile`, `certifi` and, where needed, `onnxruntime` from PyPI into `~/.throughline`. If there is no Chrome or Edge, downloads a headless Chromium from Playwright. |

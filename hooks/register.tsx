@@ -6,7 +6,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderNode } from 'claude-code'
 
 import type { Frame, Run, Tab } from '../types'
-import { brandWords, brandsPage, refresh, refreshSeen } from './brands'
+import { brandWords, brandsPage, firstLook, refresh, refreshSeen } from './brands'
 import { openFile } from './open'
 import { INK, LINE, MUTED, NIGHT, ORANGE, ORANGE_LIT, PANEL_ICON, PLAY, REC, clock, code, emptyFrame, mark, ruler, rulerText } from './look'
 
@@ -536,6 +536,7 @@ export const register: Register = (on, options) => {
       const press = async () => {
         if (to === 'brands') await refresh($, cwd, B)
         await update($, tab, () => to)
+        if (to === 'brands') await firstLook($, cwd, B)
       }
       return night ? (
         <Button key={`tab-${to}`} label={label} plain onPress={press}>
