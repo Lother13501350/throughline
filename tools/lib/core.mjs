@@ -38,7 +38,7 @@ export async function keepFrame([t, jpg], F) { const S = F.shots || [], png = aw
   fs.mkdirSync('work', { recursive: true }); fs.writeFileSync('work/now.json', JSON.stringify({ t, shot: S.findLastIndex((s) => t >= s[1] - .001) + 1, shots: S.length }));
   fs.writeFileSync('work/now.part.png', png); fs.renameSync('work/now.part.png', 'work/now.png'); }
 export const times = (args, fps = 60) => args.flatMap((s) => { const [a, b, d] = s.split(':').map(Number); if (b === undefined) return [a]; const r = []; for (let x = a; x < b - 1e-6; x += d || 1 / fps) r.push(+x.toFixed(5)); return r; });
-export const opts = (argv) => { const o = { _: [] }; for (let i = 0; i < argv.length; i++) { const a = argv[i]; if (a.startsWith('--')) { const n = argv[i + 1]; o[a.slice(2)] = n === undefined || n.startsWith('--') ? true : (i++, n); } else o._.push(a); } return o; };
+export const opts = (argv) => { const o = { _: [] }; for (let i = 0; i < argv.length; i++) { const a = argv[i]; const eq = /^--([\w-]+)=(.*)$/s.exec(a); if (eq) o[eq[1]] = eq[2]; else if (a.startsWith('--')) { const n = argv[i + 1]; o[a.slice(2)] = n === undefined || n.startsWith('--') ? true : (i++, n); } else o._.push(a); } return o; };
 export const run = (cmd, args, o = {}) => { const r = spawnSync(cmd, args, { stdio: 'inherit', ...o }); if (r.error) throw r.error; return r.status; };
 export const has = (cmd) => !spawnSync(cmd, [cmd.startsWith('ff') ? '-version' : '--version'], { stdio: 'ignore' }).error;
 export const kb = (f) => fs.statSync(f).size / 1024, mb = (f) => (kb(f) / 1024).toFixed(1) + ' MB';

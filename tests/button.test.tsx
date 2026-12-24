@@ -283,6 +283,37 @@ test('the preview plays in the app itself, and in the browser when the app canno
   expect(inApp).toHaveLength(before + 1)
 })
 
+test('an option changed while a film is made leaves its Stop button working', async ($, on) => {
+  const aborted: string[] = []
+  let status = 'busy'
+  on('clock.now', () => ({ value: 1000 }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.info', () => ({ value: { platform: 'macos', transcriptPath: '/t.jsonl', state: { status } } as never }))
+  on('tool.call', () => ({ result: {} }))
+  on('fs.exists', () => ({ value: true }))
+  on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs: 5, isLink: false } }))
+  on('fs.read', () => ({ value: JSON.stringify({ file: 'App' }) }))
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.abort', (_, e) => {
+    aborted.push(e.turnId)
+    return { value: undefined }
+  })
+  await $.turn.start({ text: 'Make a film', turnId: 'main-1' })
+  await $.tool.call({ tool: 'Write', file_path: `${FILM}/docs/02_storyboard.md`, content: '# Storyboard' })
+  // The engine starts the module anew and says so with session.start, in the middle of the turn.
+  await $.session.start({ cwd: '/work/app', surface: 'desktop', isInteractive: true })
+  let pane = await $.ui.mount({ ...PANEL, surface: 'desktop' })
+  await pane.press({ key: 'stop' })
+  expect(aborted).toEqual(['main-1'])
+  await pane.unmount()
+  // A session that is opened again has no turn running.
+  await $.tool.call({ tool: 'Write', file_path: `${FILM}/docs/02_storyboard.md`, content: '# Storyboard' })
+  status = 'idle'
+  await $.session.start({ cwd: '/work/app', surface: 'desktop', isInteractive: true })
+  pane = await $.ui.mount({ ...PANEL, surface: 'desktop' })
+  expect(await pane.find({ key: 'stop' })).toBeUndefined()
+})
+
 test('the picture of a tall film keeps its shape', async ($, on) => {
   const size = (...n: number[]) => n.flatMap((x) => [0, 0, x >> 8, x & 255])
   const png = btoa(String.fromCharCode(0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, ...size(480, 854), 8, 6, 0, 0, 0, 0))

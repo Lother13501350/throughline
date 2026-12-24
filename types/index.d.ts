@@ -114,6 +114,6 @@ export type Bench = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'motiarc-throughline': { run: Run; busy: boolean; tab: Tab; desk: Desk; shelf: Shelf | null; reading: Reading | null; habits: Habits | null; bench: Bench }
+    'motiarc-throughline': { run: Run; busy: boolean; turn: string; tab: Tab; desk: Desk; shelf: Shelf | null; reading: Reading | null; habits: Habits | null; bench: Bench }
   }
 }

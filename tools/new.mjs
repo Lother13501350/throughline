@@ -1,7 +1,7 @@
 // tl new <folder> ["Title"] [--picture 9:16]: a film folder with the kit, empty documents and an empty film. Nothing from another film comes along.
 // If the project around it has a brand, docs/00_brand.md says what the film may start from.
 import fs from 'node:fs'; import path from 'node:path'; import { SKILL, opts } from './lib/core.mjs'; import { brandOf, where } from './lib/brand.mjs'; import { brandOfFilm, brief, tellBrief } from './lib/brief.mjs'; import { WIDE, read, size } from './lib/habits.mjs';
-const o = opts(process.argv.slice(2)), [dir, title = path.basename(dir || '')] = o._; if (!dir) { console.error('tl new <folder> ["Title"] [--picture 9:16]'); process.exit(2); }
+const o = opts(process.argv.slice(2)), [dir, title = path.basename(dir || '')] = o._; if (!dir || o.picture === true) { console.error('tl new <folder> ["Title"] [--picture 9:16]'); process.exit(2); }
 // the shape this film was asked for in, else the one the person wants for every film
 const given = typeof o.picture === 'string'; let shape = WIDE, S; try { shape = given ? o.picture : read().picture; S = size(shape); } catch (e) { console.error(e.message); if (given) process.exit(2); S = size(shape = WIDE); }
 if (fs.existsSync(dir) && fs.readdirSync(dir).some((f) => !f.startsWith('.'))) { console.error(dir + ' is not empty'); process.exit(2); }

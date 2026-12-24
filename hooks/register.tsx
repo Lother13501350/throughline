@@ -15,6 +15,8 @@ const IDLE: Run = { phase: 'idle', step: 0, since: 0, conceptWrites: 0 }
 const run = atom({ plugin: 'motiarc-throughline', key: 'run' } as const, IDLE)
 // Whether a turn of the main conversation is running: the panel is not told, the row is.
 const busy = atom({ plugin: 'motiarc-throughline', key: 'busy' } as const, false)
+// the turn that runs or ran last. Here and not in the module, which starts anew when an option of the plugin changes.
+const turnNow = atom({ plugin: 'motiarc-throughline', key: 'turn' } as const, '')
 const tab = atom({ plugin: 'motiarc-throughline', key: 'tab' } as const, 'film' as Tab)
 const PANEL = 'film'
 
@@ -182,7 +184,8 @@ async function send($: EngineInterface, text: string) {
   await $.prompt.submit({ text, asUser: true }).catch(() => undefined)
 }
 
-async function stop($: EngineInterface, turnId: string | undefined) {
+async function stop($: EngineInterface) {
+  const turnId = await read($, turnNow)
   if (turnId) await $.turn.abort({ turnId }).catch(() => undefined)
   // Nothing to continue when the film had not begun.
   await update($, run, (x): Run => (x.asked && x.step <= 1 && !x.film ? IDLE : { ...x, phase: 'stopped', asked: undefined }))
@@ -196,9 +199,9 @@ async function togglePanel($: EngineInterface, surface: string) {
 
 // What can be pressed now, the main action last.
 type Action = { key: string; label: string; main?: true; press: (surface: string) => unknown }
-function actions($: EngineInterface, L: Words, r: Run, turnId: string | undefined): Action[] {
+function actions($: EngineInterface, L: Words, r: Run): Action[] {
   const reset = () => update($, run, (): Run => IDLE)
-  if (r.phase === 'working') return [{ key: 'stop', label: L.stop, press: () => stop($, turnId) }]
+  if (r.phase === 'working') return [{ key: 'stop', label: L.stop, press: () => stop($) }]
   if (r.phase === 'stopped') return [{ key: 'close', label: L.close, press: reset }, { key: 'resume', label: L.resume, main: true, press: () => send($, L.askResume) }]
   if (r.phase === 'preview') return [{ key: 'open-preview', label: L.openPreview, press: (surface) => openPreview($, surface, r.preview, L.noFile) }, { key: 'final', label: L.makeFinal, main: true, press: () => send($, L.askFinal) }]
   if (r.phase === 'done') return [{ key: 'another', label: L.another, press: reset }, { key: 'open-film', label: L.openFilm, main: true, press: () => openFile($, r.final, L.noFile) }]
@@ -305,17 +308,18 @@ export const register: Register = (on, options) => {
   const L = WORDS[options?.language === 'zh-Hant' ? 'zh-Hant' : 'en']
   const B = brandWords(options?.language)
   let cwd = ''
-  let turnId: string | undefined
 
   on('session.start', async ($, e, next) => {
     cwd = e.cwd.replace(/\\/g, '/').replace(/\/$/, '')
-    await update($, busy, () => false)
+    // Changing an option starts this module anew in the middle of a turn, which goes on.
+    const status = (await $.session.info().catch(() => undefined))?.state?.status
+    if (status !== 'busy' && status !== 'waiting') await update($, busy, () => false)
     return next(e)
   })
 
   on('turn.start', async ($, e, next) => {
     if (e.agentId === undefined) {
-      turnId = e.turnId
+      await update($, turnNow, () => e.turnId)
       await update($, busy, () => true)
       const { asked } = await read($, run)
       if (asked && e.text.includes(asked)) await update($, run, (x): Run => ({ ...x, asked: undefined }))
@@ -442,7 +446,7 @@ export const register: Register = (on, options) => {
     const ink = night ? { color: INK } : {}
     const faint = night ? { color: MUTED } : { dimColor: true }
     const w = say(r, !e.props.isWorking)
-    const can = actions($, L, r, turnId).filter((a) => a.key !== 'stop' || e.props.isWorking || r.asked)
+    const can = actions($, L, r).filter((a) => a.key !== 'stop' || e.props.isWorking || r.asked)
     const button = (a: Action) => pill({ Box, Text, Button }, night, a)
     const steps = night && Svg ? (
       <Button key="panel" label={L.panel} plain onPress={async (press) => { await togglePanel($, press.surface) }}>
@@ -614,7 +618,7 @@ export const register: Register = (on, options) => {
         {Svg ? <Svg source={ruler(w.n)} alt={L.progress(w.n)} width={200} height={10} /> : <Text color={ORANGE}>{rulerText(w.n)}</Text>}
         <Text size="footnote" {...faint}>{r.phase === 'idle' ? L.about : r.phase === 'preview' ? L.change : w.line}</Text>
         <Box gap="sm" flexWrap="wrap">
-          {actions($, L, r, turnId).filter((a) => a.key !== 'stop' || isBusy || r.asked).map((a) => pill({ Box, Text, Button }, night, a))}
+          {actions($, L, r).filter((a) => a.key !== 'stop' || isBusy || r.asked).map((a) => pill({ Box, Text, Button }, night, a))}
         </Box>
       </Box>
     )
