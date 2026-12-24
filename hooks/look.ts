@@ -142,3 +142,27 @@ export const gather = (hex: string, name: string, all: string[], isPlaying: bool
 // a logo on the brand's own ground
 export const plate = (png: string, ground: string, w: number, h: number): string =>
   svg(w, h, `<rect x=".5" y=".5" width="${w - 1}" height="${h - 1}" fill="${isHex(ground) ? ground : NIGHT}" stroke="${LINE}"/>${picture(png, 6, 6, w - 12, h - 12, 'preserveAspectRatio="xMidYMid meet"')}`)
+
+// ── the built-in style ──
+export type Rule = 'black' | 'sans' | 'scifi' | 'prices' | 'interface'
+// What each rule of the built-in style is about, in one picture; one that is turned off has faded.
+export const rule = (k: Rule, isOn: boolean): string => {
+  const strike = (d: string) => `<path d="${d}" stroke="${ORANGE}" stroke-width="2"/>`
+  const window = (x: number) => `<g transform="translate(${x} 16)"><rect x=".5" y=".5" width="47" height="55" fill="#17171A" stroke="#55555C"/><path d="M7 9.5h21" stroke="${MUTED}" stroke-width="5"/><path d="M7 24h34" stroke="${MUTED}" stroke-width="14"/><path d="M7 40h14" stroke="${ORANGE}" stroke-width="8"/></g>`
+  const inside = {
+    black: `<path d="M150 0h150v88H150z" fill="#1C1C24"/><text x="20" y="72" fill="${INK}" font-family="ui-monospace,Menlo,Consolas,monospace" font-size="12">#000000</text>${strike('M150 88L300 0')}`,
+    sans: `<text x="72" y="63" text-anchor="middle" fill="${INK}" font-family="'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif" font-size="52" font-weight="900">字體</text>`,
+    scifi: `<g fill="none" stroke="#4FD8FF"><circle cx="72" cy="44" r="14"/><circle cx="72" cy="44" r="24" stroke-dasharray="6 4"/><circle cx="72" cy="44" r="34" stroke-dasharray="20 8"/><path d="M4 44h28M112 44h28M72 2v10M72 76v10"/></g>${strike('M0 88L144 0')}`,
+    prices: `<text x="72" y="55" text-anchor="middle" fill="${INK}" font-family="'Archivo Black','Arial Black',${LETTERS}" font-size="30" font-weight="900">NT$</text>${strike('M0 88L144 0')}`,
+    interface: `${window(18)}${window(78)}<text x="72" y="49" text-anchor="middle" fill="${INK}" font-family="${LETTERS}" font-size="14">=</text>`,
+  }[k]
+  const w = k === 'black' ? 300 : 144
+  return svg(w, 88, `<rect width="${w}" height="88" fill="#000"/><g${isOn ? '' : ' opacity=".28"'}>${inside}</g>`)
+}
+
+// How many times as tall as wide a PNG is: 9/16 for a wide film. Its size stands in its first bytes.
+export const tallness = (png: string): number => {
+  const bits = [...png.slice(20, 32)].map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'.indexOf(c).toString(2).padStart(6, '0')).join('')
+  const n = (byte: number) => parseInt(bits.slice(byte * 8, byte * 8 + 32), 2)
+  return n(5) / n(1) || 9 / 16
+}

@@ -20,7 +20,7 @@ const COLOUR_ZH: Record<string, string> = { Background: '背景', Text: '文字'
 const TYPE_ZH: Record<string, string> = { 'Headings and text': '標題和內文', Headings: '標題', Text: '內文', Numbers: '數字', Accents: '點綴', Code: '程式碼' }
 const WORDS = {
   en: {
-    title: 'Brands', none: 'No brands yet. What you keep here, every film for that brand starts from.',
+    title: 'Brands', habits: 'Habits', none: 'No brands yet. What you keep here, every film for that brand starts from.',
     here: 'This project', uses: (n: number) => (n === 0 ? 'No projects yet' : n === 1 ? '1 project' : `${n} projects`),
     fresh: 'New brand', freshHow: 'Type its name', freshFrom: 'URL or folder', pasteHow: 'A URL, a folder, or just a name', open: (n: string) => `Open the ${n} folder`, shut: 'Close', which: 'Which brand each project uses', youAreHere: 'You are here', noBrand: 'None', lostProject: 'This folder is gone',
     check: (n: number) => `${n} to check`, waits: 'to check', confirm: 'Confirm', remove: 'Remove', add: 'Add', cancel: 'Cancel', save: 'save', empty: 'Not filled in', undo: 'Undo',
@@ -40,7 +40,7 @@ const WORDS = {
     colour: (s: string) => s, typeUse: (s: string) => s,
   },
   'zh-Hant': {
-    title: '品牌', none: '還沒有品牌。放在這裡的資料，每部片都會從它開始。',
+    title: '品牌', habits: '習慣', none: '還沒有品牌。放在這裡的資料，每部片都會從它開始。',
     here: '這個專案', uses: (n: number) => (n === 0 ? '還沒有專案' : `${n} 個專案`),
     fresh: '新品牌', freshHow: '輸入名稱', freshFrom: '網址或資料夾', pasteHow: '網址、資料夾，或只輸入名稱', open: (n: string) => `打開「${n}」資料夾`, shut: '關上', which: '每個專案用哪個品牌', youAreHere: '你在這裡', noBrand: '不用', lostProject: '這個資料夾不在了',
     check: (n: number) => `${n} 項待確認`, waits: '待確認', confirm: '確認', remove: '移除', add: '新增', cancel: '取消', save: '儲存', empty: '還沒填', undo: '復原',
@@ -66,7 +66,7 @@ export const brandWords = (language: unknown): Words => WORDS[language === 'zh-H
 // ── asking `tl brand` ──
 type Request = { _: string[]; brand?: string; rev?: string; step?: string; for?: string; sure?: unknown; guess?: unknown }
 type Answer = Shelf & { step?: string; error?: string; stale?: boolean; found?: Found | null; why?: string }
-async function ask($: EngineInterface, cwd: string, request: Request, timeoutMs = 30_000): Promise<Answer | undefined> {
+export async function ask($: EngineInterface, cwd: string, request: Request, timeoutMs = 30_000): Promise<Answer | undefined> {
   // The words travel as input, not as arguments: whatever the person types stays a value.
   const { stdout } = await $.process.run(['node', `${$.plugin.root}/tools/brand.mjs`, '-'], { stdin: JSON.stringify({ ...request, json: true }), timeoutMs, ...(cwd ? { cwd } : {}) }).catch(() => ({ stdout: '' }))
   try {
@@ -79,7 +79,7 @@ const keep = ({ here, brands, projects }: Answer): Shelf => ({ here, brands, pro
 
 // One at a time, in the order they were pressed.
 let line: Promise<unknown> = Promise.resolve()
-const inLine = <T,>(fn: () => Promise<T>): Promise<T> => {
+export const inLine = <T,>(fn: () => Promise<T>): Promise<T> => {
   const mine = line.then(fn, fn)
   line = mine.catch(() => undefined)
   return mine
@@ -94,7 +94,7 @@ const nameIn = (b: Brand | undefined, place: string): string[] => {
 }
 // Shows what `tl brand` has answered. Lines go by their number: words that are being written for a line which now has
 // another number must not land on the one that took its place, so their field closes.
-async function show($: EngineInterface, a: Answer, L: Words) {
+export async function show($: EngineInterface, a: Answer, L: Words) {
   const was = await read($, shelf), d = await read($, desk), of = (s: Shelf | null) => s?.brands.find((x) => x.id === d.open)
   const isMoved = /\.\d/.test(d.editing ?? '') && !nameIn(of(was), d.editing ?? '').some((x) => nameIn(of(a), d.editing ?? '').includes(x))
   if (isMoved) {
@@ -177,7 +177,7 @@ async function pictures($: EngineInterface, files: string[], { w, h, fit, kind }
 // ── the page ──
 type Ui = Pick<ReturnType<EngineInterface['ui']['resolve']>, 'Box' | 'Text' | 'Button' | 'Input' | 'Image'>
 type Parts = Ui & { Svg?: ElementConstructor<SvgProps> }
-type Page = { ui: Parts; night: boolean; columns: number; cwd: string; L: Words }
+type Page = { ui: Parts; night: boolean; columns: number; cwd: string; L: Words; nav: RenderNode; toHabits: () => unknown }
 
 const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(`${s}T00:00:00Z`).toISOString().startsWith(s)
 const isHex = (s: string) => /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.test(s)
@@ -188,7 +188,7 @@ const opened = new Map<string, string>()
 // How many facts were added since the folder was opened: each one leaves an empty field behind, not its own words.
 let added = 0
 
-export async function brandsPage($: EngineInterface, { ui, night, columns, cwd, L }: Page): Promise<RenderNode> {
+export async function brandsPage($: EngineInterface, { ui, night, columns, cwd, L, nav, toHabits }: Page): Promise<RenderNode> {
   const { Box, Text, Button, Input, Image, Svg } = ui
   const d = await read($, desk)
   const all = (await read($, shelf)) ?? { here: null, brands: [], projects: [] }
@@ -368,7 +368,7 @@ export async function brandsPage($: EngineInterface, { ui, night, columns, cwd, 
       await show($, a, L)
       await set({ ...FRESH, sections: ['logo', 'look', ...SECTIONS.filter((y) => waitsIn(made, y) > 0)], open: made.id, adding: undefined, note: { text: L.kept(made.name), step: a.step } })
     })
-    return readingPage(r, { ui, night, columns, L, marks, set: (change) => update($, reading, (y): Reading | null => (y ? { ...y, ...change } : y)), save, later, ...(r.isWord ? { empty: async () => { await later(); await startEmpty(r.what) } } : {}) })
+    return readingPage(r, { ui, night, columns, L, marks, set: (change) => update($, reading, (y): Reading | null => (y ? { ...y, ...change } : y)), save, later, toHabits, ...(r.isWord ? { empty: async () => { await later(); await startEmpty(r.what) } } : {}) })
   }
   if (!b) {
     // ── the shelf ──
@@ -409,7 +409,7 @@ export async function brandsPage($: EngineInterface, { ui, night, columns, cwd, 
     }
     return (
       <Box flexDirection="column" gap={night ? 'lg' : 1} {...(night ? { width: columns } : {})}>
-        <Text size="title" weight="bold" {...ink}>{L.title}</Text>
+        {nav}
         {tell(d.note?.place !== 'projects' && d.note?.place !== 'here' && !(d.adding && d.note?.place === 'new'))}
         {shown.length === 0 && <Text {...faint}>{L.none}</Text>}
         <Box flexDirection={night ? 'row' : 'column'} flexWrap="wrap" columnGap={night ? 1 : 0} rowGap={night ? 'md' : 0}>

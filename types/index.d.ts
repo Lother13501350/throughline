@@ -26,8 +26,8 @@ export type Run = {
   frame?: Frame
 }
 
-// The panel's two pages.
-export type Tab = 'film' | 'brands'
+// The panel's pages: the film, and two of settings.
+export type Tab = 'film' | 'brands' | 'habits'
 // A brand as `tl brand` tells it. `check`: Claude read it somewhere and the person has not confirmed it yet.
 export type Entry = { check?: boolean; lost?: boolean }
 export type Brand = {
@@ -100,9 +100,20 @@ export type Desk = {
   // what just happened, the step that takes it back, and the place it belongs to
   note?: { text: string; step?: string; isBad?: boolean; place?: string }
 }
+// How the person wants every film, as `tl habits` tells it. `voice`: '' while they pick the language for each film.
+// `off`: the rules of the built-in style that do not hold for them.
+export type Habits = { habits: string[]; picture: string; voice: string; off: string[] }
+// What is open on the habits page. `at`: where the note stands, a line of the list or, below 0, the field, the choices, the style.
+export type Bench = {
+  scope: 'all' | 'one'
+  // the line that is being rewritten
+  editing?: string
+  // `step`, `back`: what takes it back, for a brand and for every film
+  note?: { text: string; at: number; isBad?: boolean; step?: string; back?: { n: number; text: string } }
+}
 
 declare module 'claude-code' {
   interface PluginState {
-    'motiarc-throughline': { run: Run; busy: boolean; tab: Tab; desk: Desk; shelf: Shelf | null; reading: Reading | null }
+    'motiarc-throughline': { run: Run; busy: boolean; tab: Tab; desk: Desk; shelf: Shelf | null; reading: Reading | null; habits: Habits | null; bench: Bench }
   }
 }

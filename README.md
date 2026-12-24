@@ -60,7 +60,8 @@ say what you want from the film ("30 seconds, for teachers").
 
 **Steps** in the row (a panel icon in the desktop app) opens a side panel with the latest still of your film and all
 eleven steps. Press it again to close the panel. Once the film is finished, the row and the panel show a still of the
-film itself. **Settings**, at the top of the panel, holds [your brands](#a-folder-for-each-brand).
+film itself. **Settings**, at the top of the panel, holds [your brands](#a-folder-for-each-brand)
+and [your habits](#your-habits).
 
 You can also just ask, without the button:
 
@@ -72,7 +73,8 @@ The skill also starts when you ask for a launch video, a promo or an ad, or for 
 way.
 
 The button needs Claude Code 2.1.287 or later and shows in the terminal, the desktop app's Code tab and the VS Code
-extension. To have it in Traditional Chinese, set the plugin's `language` option to `zh-Hant`.
+extension. To have it in Traditional Chinese, choose that under **Habits** in the panel's settings, or set the plugin's
+`language` option to `zh-Hant`.
 
 ### Updating
 
@@ -197,13 +199,31 @@ list, so that the next one does something else.
 A project remembers its brand, and several projects can share one. The folder is not in the project, so it does not get
 into your repository, and it stays on your computer.
 
+## Your habits
+
+What you want in every film, whatever the brand, you say once. **Habits**, beside **Brands** in the panel's settings, keeps it:
+
+- **Your own lines**, such as "open on the product, never on a logo". Write one and press Enter; press a line to change it.
+  Under **Only** and the name of this project's brand stand the rules that hold for that brand alone.
+- **Every time**: the shape of the picture (16:9, 9:16 or 1:1), the language of the voice, and the language of the buttons.
+  Press the orange words to change them.
+- **Built-in style**: pure black for dark scenes, sans-serif for Chinese type, no cheap sci-fi look, no prices or
+  tutorials on screen, real interfaces rebuilt as they are. Press one to turn it off.
+
+You can also just tell Claude, for example "I never want a voice-over that shouts": what you say about your films in general
+goes into the same list. Without the panel, `tl habits` shows and changes everything. It is one text file,
+`~/.throughline/taste.md`, which you can edit as you like.
+
+What you ask for in one film comes before your habits, and so do the rules of its brand. A change counts for new films; one
+that is under way keeps its shape.
+
 ## Tools
 
 Run them in a film's folder as `node <skill>/tools/tl.mjs <command>`. The agent does this for you; `tl` alone lists them.
 
 | Command | What it does |
 |---|---|
-| `new <folder>` | a film folder with the page, the drawing kit and empty documents |
+| `new <folder>` | a film folder with the page, the drawing kit and empty documents; `--picture 9:16` for a tall one |
 | `posters`, `look` | contact sheets, to choose footage by the second |
 | `clips`, `track` | footage into cut-out frames with mask and edge distance; follow one object through a clip |
 | `music`, `sound` | tempo, first beat and energy per bar; build and measure the soundtrack |
@@ -214,6 +234,7 @@ Run them in a film's folder as `node <skill>/tools/tl.mjs <command>`. The agent 
 | `same`, `qc` | compare two renders; check the finished file |
 | `vo-find`, `vo-mix`, `vo-join` | find phrases in a recording, place and mix them, add them to the film |
 | `brand` | the folder of this project's brand: `find` (what a project or a website says about it), `new`, `read`, `set`, `add`, `confirm`, `drop`, `list`, `use`, `merge`, `hide`, `undo`; in a film, `brief` and `record` |
+| `habits` | how you want every film: `add`, `set`, `drop`, `picture`, `voice`, and `off` or `on` for a rule of the built-in style |
 | `setup`, `doctor`, `selftest` | install, check, test |
 | `update` | is there a newer version, and what changed; `update --now` installs it |
 
@@ -233,9 +254,9 @@ docs/            what the brand allows, idea, storyboard, sources
 
 | Where | What |
 |---|---|
-| [`references/taste.md`](references/taste.md) | standing preferences, for example pure black backgrounds and 16:9 only. |
+| [`references/taste.md`](references/taste.md) | the built-in style, for example pure black for dark scenes and 16:9. |
 | [`references/ledger.md`](references/ledger.md) | what the first films used. |
-| `~/.throughline/taste.md`, `ledger.md` | your own preferences, which win over the ones above, and your own films. Claude adds to them; edit them as you like. |
+| `~/.throughline/taste.md`, `ledger.md` | [your habits](#your-habits), which win over the style above, and your own films. Claude adds to them; edit them as you like. |
 | `~/.throughline/brands` | [a folder for each brand](#a-folder-for-each-brand); `brand.json` in it can be edited by hand |
 | `~/.throughline/local.json` | one computer's settings: `chrome`, `python`, and `final`, a command that replaces `tl final`, for example to render on another machine |
 | plugin option `language` | the button's language: `en` (the default) or `zh-Hant` |
@@ -267,7 +288,7 @@ to its author: no usage figures, no film, no project files.
 | When | What it does |
 |---|---|
 | Claude Code is open | The button's code sees the shell commands and file edits Claude makes, only to tell which step the film has reached. It keeps that in Claude Code's own state for the session. |
-| You open **Settings** in the panel | `tl brand` runs on your computer: it reads and writes `~/.throughline/brands`, and the panel shows small copies of the pictures and clips in there. While there is no brand yet, it also reads your project's own files for logo, colours, typefaces and words; it changes none of them. |
+| You open **Settings** in the panel | `tl brand` and `tl habits` run on your computer: they read and write `~/.throughline/brands` and `~/.throughline/taste.md`, and the panel shows small copies of the pictures and clips in there. While there is no brand yet, it also reads your project's own files for logo, colours, typefaces and words; it changes none of them. |
 | You read a brand from a website | Opens that address in a headless browser, or fetches the page and its stylesheets where there is none, as a visitor would. Its logo is downloaded to `~/.throughline/found`, and copied into the brand if you save it. |
 | You press **Make** | It puts a written request in the prompt box and sends it to Claude, as if you had typed it. |
 | You press **Send to Claude** in the preview | The page hands your list of changes to the local server on `127.0.0.1`, which writes it to the film's `work/asked.json`; the button then sends it to Claude as a message. Nothing goes to anyone else. |

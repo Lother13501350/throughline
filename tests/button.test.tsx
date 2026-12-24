@@ -283,6 +283,29 @@ test('the preview plays in the app itself, and in the browser when the app canno
   expect(inApp).toHaveLength(before + 1)
 })
 
+test('the picture of a tall film keeps its shape', async ($, on) => {
+  const size = (...n: number[]) => n.flatMap((x) => [0, 0, x >> 8, x & 255])
+  const png = btoa(String.fromCharCode(0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, ...size(480, 854), 8, 6, 0, 0, 0, 0))
+  on('clock.now', () => ({ value: 1000 }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('tool.call', () => ({ result: {} }))
+  on('session.info', () => ({ value: { platform: 'macos', transcriptPath: '/t.jsonl' } as never }))
+  on('fs.exists', () => ({ value: true }))
+  on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs: 2000, isLink: false } }))
+  on('fs.read', (_, e) => ({ value: String(e.path).endsWith('now.png') ? ({ base64: png } as never) : String(e.path).endsWith('now.json') ? '{"t":1,"shot":1,"shots":1}' : JSON.stringify({ file: 'App', w: 1080, h: 1920 }) }))
+  await $.session.start({ cwd: '/work/app', surface: 'desktop', isInteractive: true })
+  await $.tool.call({ tool: 'Write', file_path: `${FILM}/docs/02_storyboard.md`, content: '# Storyboard' })
+  await $.tool.call({ tool: 'Bash', command: `cd ${FILM} && node /s/tools/tl.mjs frames work/a.jpg 0` })
+  for (const [at, most] of [[BAND, 3], [PANEL, 14]] as const) {
+    const ui = await $.ui.mount({ ...at, surface: 'desktop' })
+    const { columns, rows } = ((await ui.find({ type: 'Image' }))?.props ?? {}) as { columns: number; rows: number }
+    // A row is about 2.4 columns high.
+    expect(rows * 2.4).toBeGreaterThan(columns * 1.4)
+    expect(rows).toBeLessThanOrEqual(most)
+    await ui.unmount()
+  }
+})
+
 test('stop ends the running turn and offers to continue', async ($, on) => {
   const aborted: string[] = []
   const sent: string[] = []

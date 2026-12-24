@@ -17,12 +17,13 @@ type Page = {
   set: (change: Partial<Reading>) => unknown
   save: () => unknown
   later: () => unknown
+  toHabits: () => unknown
   // what was typed may have been meant as a name, though a folder is called that
   empty?: () => unknown
 }
 const MOST_SQUARES = 16
 
-export function readingPage(r: Reading, { ui, night, columns, L, marks, set, save, later, empty }: Page): RenderNode {
+export function readingPage(r: Reading, { ui, night, columns, L, marks, set, save, later, toHabits, empty }: Page): RenderNode {
   const { Box, Text, Button, Input, Svg } = ui
   const ink = night ? { color: INK } : {}
   const faint = night ? { color: MUTED } : { dimColor: true }
@@ -40,7 +41,7 @@ export function readingPage(r: Reading, { ui, night, columns, L, marks, set, sav
   if (!f) {
     return page(
       <Box key="reading" gap="sm" alignItems="center">{Svg ? <Svg source={REC} alt="" width={10} height={10} isInteractive /> : null}<Text {...ink}>{L.reading(r.what)}</Text></Box>,
-      small('later', L.cancel, later),
+      <Box key="beside" gap="md">{small('later', L.cancel, later)}{small('to-habits', L.habits, toHabits)}</Box>,
     )
   }
   // The other surfaces cannot draw many small squares to choose from: there the few are shown at once.
@@ -123,6 +124,7 @@ export function readingPage(r: Reading, { ui, night, columns, L, marks, set, sav
         {isDone && !r.isNaming ? small('rename', L.otherName, () => set({ isNaming: true, error: undefined })) : null}
         {empty ? small('start-empty', L.startEmpty(r.what), empty) : null}
         {small('later', L.notNow, later)}
+        {small('to-habits', L.habits, toHabits)}
       </Box>
     </Box>,
   )

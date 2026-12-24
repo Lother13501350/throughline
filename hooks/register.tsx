@@ -7,8 +7,9 @@ import type { EngineInterface, Register, RenderNode } from 'claude-code'
 
 import type { Frame, Run, Tab } from '../types'
 import { brandWords, brandsPage, firstLook, refresh, refreshSeen } from './brands'
+import { habitsPage, refreshHabits } from './habits'
 import { openFile } from './open'
-import { INK, LINE, MUTED, NIGHT, ORANGE, ORANGE_LIT, PANEL_ICON, PLAY, REC, clock, code, emptyFrame, mark, ruler, rulerText } from './look'
+import { INK, LINE, MUTED, NIGHT, ORANGE, ORANGE_LIT, PANEL_ICON, PLAY, REC, clock, code, emptyFrame, mark, ruler, rulerText, tallness } from './look'
 
 const IDLE: Run = { phase: 'idle', step: 0, since: 0, conceptWrites: 0 }
 const run = atom({ plugin: 'motiarc-throughline', key: 'run' } as const, IDLE)
@@ -340,6 +341,7 @@ export const register: Register = (on, options) => {
       await seeFrame($, cwd)
       // These change a brand's folder, which the panel may be showing.
       if (tlCommands(e.command).some((c) => c === 'brand' || c === 'new' || c === 'final')) await refreshSeen($, cwd, B)
+      if (tlCommands(e.command).includes('habits')) await refreshHabits($, options?.language, true)
       return result
     }
     if ((e.tool === 'Write' || e.tool === 'Edit') && typeof e.file_path === 'string') {
@@ -359,7 +361,10 @@ export const register: Register = (on, options) => {
     const result = await next(e)
     if (e.agentId !== undefined) return result
     await update($, busy, () => false)
-    if ((await read($, tab)) === 'brands') await refreshSeen($, cwd, B)
+    const shown = await read($, tab)
+    if (shown !== 'film') await refreshSeen($, cwd, B)
+    // Claude, or the person, may have written into the file itself.
+    if (shown === 'habits') await refreshHabits($, options?.language, true)
     await seeFrame($, cwd)
     const r = await read($, run)
     if (r.phase !== 'working' || r.asked || r.step < 10) return result
@@ -464,6 +469,7 @@ export const register: Register = (on, options) => {
     }
 
     const png = night ? await pixels($, r) : undefined
+    const thumb = png ? Math.min(14, Math.max(4, Math.round((14 * 9) / 16 / tallness(png)))) : 14
     const play = (surface: string) => openPreview($, surface, r.preview, L.noFile)
     // One red light while the film is being made: in the empty picture, or beside the step once there is a picture.
     const isMaking = r.phase === 'working' && !r.asked && e.props.isWorking
@@ -471,8 +477,8 @@ export const register: Register = (on, options) => {
       <Box gap="md" alignItems="center" {...ground}>
         {night && Svg && (png ? (
           <Box position="relative" flexShrink={0}>
-            <Image key="frame" source={{ png }} columns={14} rows={3} alt={L.frame} />
-            {r.phase === 'preview' && playOver({ Box, Button }, <Svg source={PLAY} alt={L.openPreview} width={26} height={26} />, 14, 3, play)}
+            <Image key="frame" source={{ png }} columns={thumb} rows={3} alt={L.frame} />
+            {r.phase === 'preview' && playOver({ Box, Button }, <Svg source={PLAY} alt={L.openPreview} width={26} height={26} />, thumb, 3, play)}
           </Box>
         ) : <Svg source={emptyFrame(isMaking, NIGHT)} alt={L.noFrame} width={107} height={60} isInteractive={isMaking} />)}
         <Box flexDirection="column" flexGrow={1} flexShrink={1} gap={night ? 'xs' : 0}>
@@ -529,24 +535,36 @@ export const register: Register = (on, options) => {
     const isMaking = r.phase === 'working' && !r.asked && isBusy
     const isMarkLive = isMaking && png !== undefined
     const columns = Math.max(16, Math.min(e.props.bodyColumns - (night ? 4 : 0), 48))
-    // A terminal cell is about twice as tall as wide, an app's row a little more than that.
-    const rows = Math.round(columns * (e.surface === 'terminal' ? 0.28 : 0.23))
+    // A film taller than wide gets a narrower picture, as tall as the panel is wide. A terminal cell is about twice as tall as
+    // wide, an app's row a little more than that.
+    const tall = png ? tallness(png) : 9 / 16
+    const wide = Math.max(6, Math.round(columns * Math.min(1, 1 / tall)))
+    const rows = Math.max(1, Math.round(wide * tall * (e.surface === 'terminal' ? 0.5 : 0.41)))
     const page = await read($, tab)
-    const turnTo = (to: typeof page, label: string) => {
-      const press = async () => {
-        if (to === 'brands') await refresh($, cwd, B)
-        await update($, tab, () => to)
-        if (to === 'brands') await firstLook($, cwd, B)
-      }
+    const goTo = async (to: typeof page) => {
+      if (to === 'brands') await refresh($, cwd, B)
+      if (to === 'habits') await refreshHabits($, options?.language)
+      await update($, tab, () => to)
+      if (to === 'brands') await firstLook($, cwd, B)
+    }
+    const turnTo = (to: 'film' | 'brands', label: string) => {
+      const press = () => goTo(to)
+      const isOn = (page === 'film') === (to === 'film')
       return night ? (
         <Button key={`tab-${to}`} label={label} plain onPress={press}>
           <Box flexDirection="column" gap={0.2}>
-            <Text size="footnote" weight="semibold" color={page === to ? INK : MUTED}>{label}</Text>
-            <Box height={0.12} width="100%" backgroundColor={page === to ? ORANGE : NIGHT} />
+            <Text size="footnote" weight="semibold" color={isOn ? INK : MUTED}>{label}</Text>
+            <Box height={0.12} width="100%" backgroundColor={isOn ? ORANGE : NIGHT} />
           </Box>
         </Button>
-      ) : <Button key={`tab-${to}`} label={page === to ? `● ${label}` : label} plain onPress={press} />
+      ) : <Button key={`tab-${to}`} label={isOn ? `● ${label}` : label} plain onPress={press} />
     }
+    // The two pages of settings, by their names, the one that is open in white.
+    const name = (to: 'brands' | 'habits', label: string) =>
+      page === to ? <Text key={`at-${to}`} size="title" weight="bold" {...ink}>{night ? label : `● ${label}`}</Text>
+        : night ? <Button key={`to-${to}`} label={label} plain onPress={() => goTo(to)}><Box><Text size="title" weight="bold" color={MUTED}>{label}</Text></Box></Button>
+        : <Button key={`to-${to}`} label={label} plain onPress={() => goTo(to)} />
+    const nav = <Box gap={night ? 'md' : 1} alignItems="center">{name('brands', B.title)}{name('habits', B.habits)}</Box>
     const head = (
       <Box gap="sm" alignItems="center" {...(night ? { width: columns } : {})}>
         {Svg && <Svg source={mark(isMarkLive, night ? NIGHT : undefined)} alt="" width={18} height={18} isInteractive={isMarkLive} />}
@@ -555,11 +573,13 @@ export const register: Register = (on, options) => {
         <Box gap={night ? 'md' : 1}>{turnTo('film', L.film)}{turnTo('brands', L.settings)}</Box>
       </Box>
     )
-    if (page === 'brands') {
+    if (page !== 'film') {
       return (
         <Box flexDirection="column" gap={night ? 'md' : 1} {...(night ? { padding: 'md' as const } : {})} {...ground}>
           {head}
-          {await brandsPage($, { ui: { Box, Text, Button, Image, Input, Svg }, night, columns, cwd, L: B })}
+          {page === 'brands'
+            ? await brandsPage($, { ui: { Box, Text, Button, Image, Input, Svg }, night, columns, cwd, L: B, nav, toHabits: () => goTo('habits') })
+            : await habitsPage($, { ui: { Box, Text, Button, Input, Svg }, night, columns, cwd, language: options?.language, L: B, nav })}
         </Box>
       )
     }
@@ -568,8 +588,8 @@ export const register: Register = (on, options) => {
         {head}
         {png ? (
           <Box position="relative">
-            <Image key="frame" source={{ png }} columns={columns} rows={rows} alt={L.frame} />
-            {night && Svg && r.phase === 'preview' && playOver({ Box, Button }, <Svg source={PLAY} alt={L.openPreview} width={48} height={48} />, columns, rows, play)}
+            <Image key="frame" source={{ png }} columns={wide} rows={rows} alt={L.frame} />
+            {night && Svg && r.phase === 'preview' && playOver({ Box, Button }, <Svg source={PLAY} alt={L.openPreview} width={48} height={48} />, wide, rows, play)}
           </Box>
         ) : Svg ? <Svg source={emptyFrame(isMaking, night ? NIGHT : undefined)} alt={L.noFrame} isInteractive={isMaking} /> : null}
         <Text mono size="footnote" {...faint}>{w.small || (png ? w.head : L.noFrame.toUpperCase())}</Text>

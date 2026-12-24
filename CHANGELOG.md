@@ -20,6 +20,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 - **Settings** in the side panel: every brand as a folder that opens. Read and change its seven parts, confirm what Claude
   filled in, choose which brand each project uses, merge and hide brands, and undo. The page follows what Claude changes
   meanwhile; a press on something that has changed since is told and not carried out.
+- **Habits** in the panel's settings: write once how you want every film, and every new film keeps to it. A list in your own
+  words, for every brand or for one; the shape of the picture, the language of the voice and of the buttons; and the
+  built-in style, of which you can turn a rule off. It all stands in `~/.throughline/taste.md`, and `tl habits` shows and
+  changes it without the panel. Lines that are already in that file show up as they are.
+- Films can be tall or square: `tl new <folder> --picture 9:16`, or `tl habits picture 9:16` for every film. The preview, the
+  final, its small copy, the checks and the panel follow the film's shape.
 - `tl final` does not start while the film was planned with a fact that has ended or was corrected since. Once the film is
   finished it writes it into the brand; `tl brand record` adds its idea, colours and handoff.
 
