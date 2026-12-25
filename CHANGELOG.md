@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-25
+
 ### Added
 
 - A folder for each brand in `~/.throughline/brands`: logo, product, colours and type, voice, facts, materials, films, and
@@ -34,6 +36,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 - A new README: three films to watch, a recording of pointing at the preview, pictures of the button and the settings, and
   answers to common questions. What used to be its long part is now a guide of its own, `docs/guide.md`, in both languages.
+
+### Fixed
+
+- **Stop** still works, and the row still shows that Claude is at work, after an option of the plugin is changed in the middle
+  of a film.
 
 ## [0.5.0] - 2026-12-23
 
@@ -133,7 +140,8 @@ The first release.
 - Cut-outs with macOS Vision, or with open models on any system.
 - `tl selftest`: a four-second film made with every tool.
 
-[Unreleased]: https://github.com/Lother13501350/throughline/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/Lother13501350/throughline/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/Lother13501350/throughline/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Lother13501350/throughline/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Lother13501350/throughline/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Lother13501350/throughline/compare/v0.2.0...v0.3.0
