@@ -10,9 +10,9 @@ const live = (d: number) =>
   `<style>.r{animation:r 1s steps(1) infinite}.a,.b,.c,.d{animation:m .5s cubic-bezier(.65,0,.35,1) infinite alternate}.a{--x:-${d}px;--y:-${d}px}.b{--x:${d}px;--y:-${d}px}.c{--x:${d}px;--y:${d}px}.d{--x:-${d}px;--y:${d}px}@keyframes r{50%{opacity:.15}}@keyframes m{to{transform:translate(var(--x),var(--y))}}@media (prefers-reduced-motion:reduce){.r,.a,.b,.c,.d{animation:none}}</style>`
 const under = (w: number, h: number, ground?: string) => (ground ? `<rect width="${w}" height="${h}" fill="${ground}"/>` : '')
 
-// Motiarc's mark, from its official file: camera corners around the red dot.
-export const mark = (isLive: boolean, ground?: string): string =>
-  svg(1250.2, 1250.2, `${isLive ? live(100) + under(1250.2, 1250.2, ground) : ''}<g fill="none" stroke="${INK}" stroke-width="105.9" stroke-linecap="square"><path class="a" d="M173.9 476.4V173.9H476.4"/><path class="b" d="M773.8 173.9H1076.3V476.4"/><path class="c" d="M1076.3 773.8V1076.3H773.8"/><path class="d" d="M476.4 1076.3H173.9V773.8"/></g><circle class="r" cx="625.1" cy="625.1" r="156.3" fill="${ORANGE}"/>`)
+// Motiarc's mark, from its official file: camera corners around the red dot. On a film's colour it is all in one `ink`.
+export const mark = (isLive: boolean, ground?: string, ink?: string): string =>
+  svg(1250.2, 1250.2, `${isLive ? live(100) + under(1250.2, 1250.2, ground) : ''}<g fill="none" stroke="${ink ?? INK}" stroke-width="105.9" stroke-linecap="square"><path class="a" d="M173.9 476.4V173.9H476.4"/><path class="b" d="M773.8 173.9H1076.3V476.4"/><path class="c" d="M1076.3 773.8V1076.3H773.8"/><path class="d" d="M476.4 1076.3H173.9V773.8"/></g><circle class="r" cx="625.1" cy="625.1" r="156.3" fill="${ink ?? ORANGE}"/>`)
 // The dot alone, before the step's name.
 export const REC = svg(10, 10, `${live(0)}${under(10, 10, NIGHT)}<circle class="r" cx="5" cy="5" r="4" fill="${ORANGE}"/>`)
 // The play button over the picture once there is a preview.
@@ -161,6 +161,15 @@ export const rule = (k: Rule, isOn: boolean): string => {
 }
 
 // ── the library ──
+// The colour of a film as a ground: what is written on it, the same a little quieter, as quiet as it stays easy to read, and a button
+// under the pointer.
+export type Hue = { ground: string; ink: string; quiet: string; lit: string }
+export function hue(colour: string): Hue {
+  const ground = isHex(colour) ? colour : '#222222', ink = contrast(ground, '#FFFFFF') >= contrast(ground, '#111111') ? '#FFFFFF' : '#111111'
+  const [a, b] = [parts(ink), parts(ground)]
+  const mixed = [0.72, 0.8, 0.88].map((k) => `#${a.map((x, i) => Math.round(x * k + (b[i] ?? 0) * (1 - k)).toString(16).padStart(2, '0')).join('')}`)
+  return { ground, ink, quiet: mixed.find((h) => contrast(h, ground) >= 4.5) ?? ink, lit: mixed[2] ?? ink }
+}
 // A film's cover with round corners. A still of a wide film lies on the film's colour; without a picture the colour is there alone.
 export const coverArt = (data: string | undefined, film: { colour: string; isStill: boolean }, w: number, h: number, r: number): string =>
   svg(w, h, `<clipPath id="r${w}"><rect width="${w}" height="${h}" rx="${r}"/></clipPath><g clip-path="url(#r${w})"><rect width="${w}" height="${h}" fill="${isHex(film.colour) ? film.colour : LINE}"/>${data ? picture(data, 0, 0, w, h, `preserveAspectRatio="xMidYMid ${film.isStill ? 'meet' : 'slice'}"`) : ''}</g>`)

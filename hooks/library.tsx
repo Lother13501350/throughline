@@ -7,7 +7,8 @@ import type { Goes, Library, Listed } from '../types'
 import { asked, openBeside, serve } from './beside'
 import type { Page } from './beside'
 import { inLine, pictures } from './brands'
-import { INK, MUTED, NIGHT, ORANGE, coverArt, bigDate } from './look'
+import { INK, MUTED, NIGHT, ORANGE, bigDate, coverArt, hue } from './look'
+import type { Hue } from './look'
 import { openAddress } from './open'
 
 const library = atom({ plugin: 'motiarc-throughline', key: 'library' } as const, null as Library | null)
@@ -110,12 +111,22 @@ export async function coverIn($: EngineInterface, f: Listed): Promise<string | u
 }
 
 type Ui = Pick<ReturnType<EngineInterface['ui']['resolve']>, 'Box' | 'Text' | 'Button'> & { Svg?: ElementConstructor<SvgProps> }
-type Sheet = { ui: Ui; night: boolean; L: Words; open: (surface: string, id?: string) => unknown; button: RenderNode }
-export async function libraryPage($: EngineInterface, { ui, night, L, open, button }: Sheet): Promise<RenderNode> {
+// The film at the top: the one that goes out next, else the first that waits, else the last one.
+const waiting = (a: Library): Listed[] => a.films.filter((f) => f.left || !f.places || !f.goes)
+const atTop = (a: Library): Listed | undefined => (a.error ? undefined : upNext(a) ?? waiting(a)[0] ?? a.films[a.films.length - 1])
+// Its colour, which the upper part of the page lies on.
+export async function hueAtTop($: EngineInterface): Promise<Hue | undefined> {
+  const a = await read($, library), f = a ? atTop(a) : undefined
+  return f && hue(f.colour)
+}
+// `tint`: the colour of the film at the top. With it the page is as wide as the panel, and the panel's `head` lies on it as well.
+type Sheet = { ui: Ui; night: boolean; L: Words; open: (surface: string, id?: string) => unknown; button: RenderNode; tint?: Hue; head: RenderNode }
+export async function libraryPage($: EngineInterface, { ui, night, L, open, button, tint, head }: Sheet): Promise<RenderNode> {
   const { Box, Text, Button, Svg } = ui, ink = night ? { color: INK } : {}, faint = night ? { color: MUTED } : { dimColor: true }
   const a = await read($, library)
   if (!a) return <Box />
-  if (a.error || !a.films.length) {
+  const first = atTop(a)
+  if (!first) {
     return (
       <Box flexDirection="column" gap={night ? 'xs' : 0}>
         <Text weight="semibold" {...ink}>{a.error ? L.title : L.none}</Text>
@@ -123,58 +134,60 @@ export async function libraryPage($: EngineInterface, { ui, night, L, open, butt
       </Box>
     )
   }
-  const wait = a.films.filter((f) => f.left || !f.places || !f.goes)
-  const first = upNext(a) ?? wait[0] ?? a.films[a.films.length - 1]
-  if (!first) return <Box />
-  const list = wait.filter((f) => f !== first).sort((x, y) => Number(!x.goes) - Number(!y.goes)).slice(0, 6)
+  const list = waiting(a).filter((f) => f !== first).sort((x, y) => Number(!x.goes) - Number(!y.goes)).slice(0, 6)
   const [[cover], small] = await Promise.all([pictures($, [first.cover], LARGE), Svg && list.length ? pictures($, list.map((f) => f.cover), SMALL) : []])
   const press = (f: Listed) => async (e: { surface: string }) => { await open(e.surface, f.id) }
   const when = (f: Listed) => (f.goes ? L.at(md(L, f.goes.day), f.goes.time).replace(/[,\s]+$/, '') : L.pick)
   const big = first.goes ? md(L, first.goes.day) : L.when
   const isOut = first.places > 0 && !first.left
   const week = first.goes ? (isOut ? L.out : L.at(L.week[new Date(`${first.goes.day}T00:00:00Z`).getUTCDay()] ?? '', first.goes.time).replace(/[,\s]+$/, '')) : L.noDay
-  return (
-    <Box flexDirection="column" gap={night ? 'md' : 1}>
-      <Box gap={night ? 'md' : 1} alignItems="flex-end">
-        {Svg && (
-          <Button key="open-next" label={first.name} plain onPress={press(first)}>
-            <Svg source={coverArt(cover, first, 116, 206, 8)} alt="" width={116} height={206} />
-          </Button>
-        )}
-        <Box flexDirection="column" flexGrow={1} flexShrink={1} gap={night ? 0.4 : 0}>
-          <Box flexDirection="column" gap={0}>
-            {Svg ? <Svg source={bigDate(big, night ? INK : undefined)} alt={big} height={42} width={168} /> : <Text weight="bold">{big}</Text>}
-            <Text weight="semibold" {...ink}>{week}</Text>
-          </Box>
-          <Text {...(night ? { color: '#B5B5BA' } : faint)}>{first.name}</Text>
-          {status(L, first) !== '' && <Text mono size="footnote" color={ORANGE}>{status(L, first)}</Text>}
-        </Box>
-      </Box>
-      <Box>{button}</Box>
-      {list.length > 0 && (
-        <Box flexDirection="column" gap={0}>
-          {list.map((f, i) => {
-            const words = (
-              <Box flexDirection="column" gap={0} flexGrow={1} flexShrink={1}>
-                <Text weight="semibold" wrap="truncate-end" {...ink}>{f.name}</Text>
-                <Text size="footnote" {...(f.goes ? faint : { color: ORANGE })}>{when(f)}</Text>
-              </Box>
-            )
-            if (!Svg) return <Button key={`open-${f.id}`} label={`${f.name}  ${when(f)}`} plain onPress={press(f)} />
-            return (
-              <Button key={`open-${f.id}`} label={`${f.name}, ${when(f)}`} plain onPress={press(f)}>
-                <Box flexDirection="column" gap={0}>
-                  {night && <Box height={0.05} width="100%" backgroundColor="#1E1E22" />}
-                  <Box gap="sm" alignItems="center" paddingY="xs">
-                    <Svg source={coverArt(small[i], f, 27, 48, 3)} alt="" width={27} height={48} />
-                    {words}
-                  </Box>
-                </Box>
-              </Button>
-            )
-          })}
-        </Box>
+  const strong = tint ? { color: tint.ink } : ink, soft = tint ? { color: tint.quiet } : night ? { color: '#B5B5BA' } : faint
+  const next = (
+    <Box gap={night ? 'md' : 1} alignItems="flex-end">
+      {Svg && (
+        <Button key="open-next" label={first.name} plain onPress={press(first)}>
+          <Svg source={coverArt(cover, first, 116, 206, 8)} alt="" width={116} height={206} />
+        </Button>
       )}
+      <Box flexDirection="column" flexGrow={1} flexShrink={1} gap={night ? 0.4 : 0}>
+        <Box flexDirection="column" gap={0}>
+          {Svg ? <Svg source={bigDate(big, tint?.ink ?? (night ? INK : undefined))} alt={big} height={42} width={168} /> : <Text weight="bold">{big}</Text>}
+          <Text weight="semibold" {...strong}>{week}</Text>
+        </Box>
+        <Text {...soft}>{first.name}</Text>
+        {status(L, first) !== '' && <Text mono size="footnote" color={tint?.quiet ?? ORANGE}>{status(L, first)}</Text>}
+      </Box>
+    </Box>
+  )
+  const after = list.length > 0 && (
+    <Box flexDirection="column" gap={0}>
+      {list.map((f, i) => {
+        const words = (
+          <Box flexDirection="column" gap={0} flexGrow={1} flexShrink={1}>
+            <Text weight="semibold" wrap="truncate-end" {...ink}>{f.name}</Text>
+            <Text size="footnote" {...(f.goes ? faint : { color: ORANGE })}>{when(f)}</Text>
+          </Box>
+        )
+        if (!Svg) return <Button key={`open-${f.id}`} label={`${f.name}  ${when(f)}`} plain onPress={press(f)} />
+        return (
+          <Button key={`open-${f.id}`} label={`${f.name}, ${when(f)}`} plain onPress={press(f)}>
+            <Box flexDirection="column" gap={0}>
+              {night && !(tint && !i) && <Box height={0.05} width="100%" backgroundColor="#1E1E22" />}
+              <Box gap="sm" alignItems="center" paddingY="xs">
+                <Svg source={coverArt(small[i], f, 27, 48, 3)} alt="" width={27} height={48} />
+                {words}
+              </Box>
+            </Box>
+          </Button>
+        )
+      })}
+    </Box>
+  )
+  if (!tint) return <Box flexDirection="column" gap={night ? 'md' : 1}>{next}<Box>{button}</Box>{after}</Box>
+  return (
+    <Box flexDirection="column" gap={0}>
+      <Box flexDirection="column" gap="md" padding="md" backgroundColor={tint.ground}>{head}{next}<Box>{button}</Box></Box>
+      {after && <Box flexDirection="column" paddingX="md" paddingY="sm">{after}</Box>}
     </Box>
   )
 }

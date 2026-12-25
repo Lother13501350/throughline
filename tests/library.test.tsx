@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
-import { bigDate, coverArt, coverStrip } from '../hooks/look'
+import { bigDate, contrast, coverArt, coverStrip, hue } from '../hooks/look'
 import { dueNow, filmIn, libraryWords, saidAbove } from '../hooks/library'
 import type { Listed } from '../types'
 
@@ -255,4 +255,35 @@ test('the panel’s three pages stay in one line: where they need the room, the 
     expect((await ui.find({ type: 'Text', text: /^THROUGHLINE$/ })) !== undefined).toBe(hasName)
     await ui.unmount()
   }
+})
+
+test('the upper part of the panel’s library lies on the colour of the film that goes out next', async ($, on) => {
+  const at = under(on, [{ ...film('oreo', 'Oreo’s new logo', '2027-01-02'), colour: '#FAC03B' }, film('tea', 'Tea', '2027-01-04')], 'oreo')
+  await $.session.start({ cwd: '/work/app', surface: 'desktop', isInteractive: true })
+  const ui = await $.ui.mount({ ...PANEL, surface: 'desktop' })
+  const ground = async (colour: string) => (await ui.findAll({ type: 'Box' })).some((x) => x.props.backgroundColor === colour && x.props.padding === 'md')
+  expect(await ground('#FAC03B')).toBe(false)
+  await ui.press({ key: 'tab-library' })
+  expect(await ground('#FAC03B')).toBe(true)
+  expect((await ui.find({ type: 'Text', text: /^Saturday, 22:00$/ }))?.props.color).toBe('#111111')
+  expect((await ui.find({ type: 'Text', text: /^Tea$/ }))?.props.color).toBe('#F3F2EE')
+  // The next one is up: its colour, and white words on it.
+  at.films = [film('tea', 'Tea', '2027-01-04')]
+  at.next = 'tea'
+  await ui.press({ key: 'tab-library' })
+  expect(await ground('#2F5FEB')).toBe(true)
+  expect((await ui.find({ type: 'Text', text: /^Monday, 22:00$/ }))?.props.color).toBe('#FFFFFF')
+  // The other pages stay as they are.
+  await ui.press({ key: 'tab-film' })
+  expect(await ground('#2F5FEB')).toBe(false)
+  await ui.unmount()
+})
+
+test('words on a film’s colour can be read, whatever the colour', () => {
+  for (let i = 0; i < 4096; i += 7) {
+    const c = hue(`#${[...i.toString(16).padStart(3, '0')].map((x) => x + x).join('')}`)
+    expect(contrast(c.quiet, c.ground)).toBeGreaterThan(4.3)
+    expect(contrast(c.ink, c.ground)).toBeGreaterThan(4.3)
+  }
+  expect(hue('red"/><script>').ground).toBe('#222222')
 })

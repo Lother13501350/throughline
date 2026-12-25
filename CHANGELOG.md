@@ -10,9 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 - **Library**: every finished film lands there by itself, with its cover, the day it goes out and the words for each place you
   post to. The page shows what goes out next, copies each text, shows the files in their folder, and ticks off what is
   posted; another day is one press away. In the desktop app it opens beside the chat, elsewhere in your browser, and it
-  runs on your computer only. The side panel has it as a page of its own, and on the day a film goes out the row above
-  the prompt box says so. Say once where you post, at what time, and where the people are you want to reach; every later
-  film takes it over. `tl library` shows and changes all of it without the panel. It posts nothing by itself.
+  runs on your computer only. The side panel has it as a page of its own, in the colour of the film that goes out next,
+  and on the day a film goes out the row above the prompt box says so. Say once where you post, at what time, and where
+  the people are you want to reach; every later film takes it over. `tl library` shows and changes all of it without the
+  panel. It posts nothing by itself.
 - `tl cover` makes a film's cover, 1080 x 1920, from a page that Claude designs for this film, and says which words would get
   lost on a phone. `tl upright` plays the finished film in that cover, with its sound: an upright film for the places that
   want one, with nothing cut off at the sides.

@@ -10,9 +10,10 @@ import type { Frame, Run, Tab } from '../types'
 import { asked, openBeside } from './beside'
 import { brandWords, brandsPage, firstLook, refresh, refreshSeen } from './brands'
 import { habitsPage, refreshHabits } from './habits'
-import { coverIn, dueNow, filmIn, libraryPage, libraryWords, openLibrary, readLibrary, refreshLibrary, saidAbove } from './library'
+import { coverIn, dueNow, filmIn, hueAtTop, libraryPage, libraryWords, openLibrary, readLibrary, refreshLibrary, saidAbove } from './library'
 import { openFile } from './open'
 import { INK, LINE, MUTED, NIGHT, ORANGE, ORANGE_LIT, PANEL_ICON, PLAY, REC, clock, code, coverStrip, emptyFrame, mark, ruler, rulerText, tallness } from './look'
+import type { Hue } from './look'
 
 const IDLE: Run = { phase: 'idle', step: 0, since: 0, conceptWrites: 0 }
 const run = atom({ plugin: 'motiarc-throughline', key: 'run' } as const, IDLE)
@@ -364,18 +365,18 @@ export const register: Register = (on, options) => {
     return result
   })
 
-  // One button: on the desktop a pill in the night look, elsewhere the surface's own button.
-  const pill = (ui: Pick<ReturnType<EngineInterface['ui']['resolve']>, 'Box' | 'Text' | 'Button'>, night: boolean, a: Action) => {
+  // One button: on the desktop a pill in the night look, elsewhere the surface's own button. On a film's colour it is cut out of it.
+  const pill = (ui: Pick<ReturnType<EngineInterface['ui']['resolve']>, 'Box' | 'Text' | 'Button'>, night: boolean, a: Action, tint?: Hue) => {
     const { Box, Text, Button } = ui
     const press = async (e: { surface: string }) => {
       await a.press(e.surface)
     }
     if (!night) return <Button key={a.key} label={a.label} variant={a.main ? 'primary' : 'secondary'} onPress={press} />
-    const rest = a.main ? ORANGE : NIGHT
+    const rest = tint ? tint.ink : a.main ? ORANGE : NIGHT, lit = tint ? tint.lit : ORANGE_LIT
     return (
       <Button key={a.key} label={a.label} plain onPress={press}>
-        <Box key={`${a.key}-face`} paddingX="sm" paddingY={0} gap="xs" borderStyle="round" borderColor={a.main ? ORANGE : LINE} backgroundColor={rest} hover={a.main ? { backgroundColor: ORANGE_LIT, borderColor: ORANGE_LIT } : { borderColor: MUTED }}>
-          <Text color={a.isCalm ? '#000000' : a.main ? '#FFFFFF' : INK} weight="semibold" wrap="truncate-end">{a.main && !a.isCalm && a.key !== 'start' ? `${a.label} →` : a.label}</Text>
+        <Box key={`${a.key}-face`} paddingX="sm" paddingY={0} gap="xs" borderStyle="round" borderColor={tint || a.main ? rest : LINE} backgroundColor={rest} hover={tint || a.main ? { backgroundColor: lit, borderColor: lit } : { borderColor: MUTED }}>
+          <Text color={tint ? tint.ground : a.isCalm ? '#000000' : a.main ? '#FFFFFF' : INK} weight="semibold" wrap="truncate-end">{a.main && !a.isCalm && a.key !== 'start' ? `${a.label} →` : a.label}</Text>
         </Box>
       </Button>
     )
@@ -537,6 +538,8 @@ export const register: Register = (on, options) => {
     const wide = Math.max(6, Math.round(columns * Math.min(1, 1 / tall)))
     const rows = Math.max(1, Math.round(wide * tall * (e.surface === 'terminal' ? 0.5 : 0.41)))
     const page = await read($, tab)
+    // The library's page wears the colour of the film that goes out next, up to the panel's own upper edge.
+    const tint = night && page === 'library' ? await hueAtTop($) : undefined
     const goTo = async (to: typeof page) => {
       if (to === 'brands') await refresh($, cwd, B)
       if (to === 'habits') await refreshHabits($, options?.language)
@@ -550,8 +553,8 @@ export const register: Register = (on, options) => {
       return night ? (
         <Button key={`tab-${to}`} label={label} plain onPress={press}>
           <Box flexDirection="column" gap={0.2}>
-            <Text size="footnote" weight="semibold" color={isOn ? INK : MUTED}>{label}</Text>
-            <Box height={0.12} width="100%" backgroundColor={isOn ? ORANGE : NIGHT} />
+            <Text size="footnote" weight="semibold" color={isOn ? tint?.ink ?? INK : tint?.quiet ?? MUTED}>{label}</Text>
+            <Box height={0.12} width="100%" backgroundColor={isOn ? tint?.ink ?? ORANGE : tint?.ground ?? NIGHT} />
           </Box>
         </Button>
       ) : <Button key={`tab-${to}`} label={isOn ? `● ${label}` : label} plain onPress={press} />
@@ -567,18 +570,18 @@ export const register: Register = (on, options) => {
     const hasName = night ? columns * 8.4 > words + 145 : columns > words + 18
     const head = (
       <Box gap="sm" alignItems="center" {...(night ? { width: columns } : {})}>
-        {Svg && <Svg source={mark(isMarkLive, night ? NIGHT : undefined)} alt="" width={18} height={18} isInteractive={isMarkLive} />}
-        {hasName && <Text mono weight="medium" size="footnote" {...ink}>THROUGHLINE</Text>}
+        {Svg && <Svg source={mark(isMarkLive, tint?.ground ?? (night ? NIGHT : undefined), tint?.ink)} alt="" width={18} height={18} isInteractive={isMarkLive} />}
+        {hasName && <Text mono weight="medium" size="footnote" {...(tint ? { color: tint.ink } : ink)}>THROUGHLINE</Text>}
         <Box flexGrow={1} />
         <Box gap={night ? 'md' : 1}>{turnTo('film', L.film)}{turnTo('library', S.title)}{turnTo('brands', L.settings)}</Box>
       </Box>
     )
     if (page !== 'film') {
       return (
-        <Box flexDirection="column" gap={night ? 'md' : 1} {...(night ? { padding: 'md' as const } : {})} {...ground}>
-          {head}
+        <Box flexDirection="column" gap={night ? 'md' : 1} {...(night && !tint ? { padding: 'md' as const } : {})} {...ground}>
+          {!tint && head}
           {page === 'library'
-            ? await libraryPage($, { ui: { Box, Text, Button, Svg }, night, L: S, open: (surface, id) => openLibrary($, surface, { language: options?.language, id }), button: pill({ Box, Text, Button }, night, toLibrary($, options?.language)) })
+            ? await libraryPage($, { ui: { Box, Text, Button, Svg }, night, L: S, tint, head, open: (surface, id) => openLibrary($, surface, { language: options?.language, id }), button: pill({ Box, Text, Button }, night, toLibrary($, options?.language), tint) })
             : page === 'brands'
             ? await brandsPage($, { ui: { Box, Text, Button, Image, Input, Svg }, night, columns, cwd, L: B, nav, toHabits: () => goTo('habits') })
             : await habitsPage($, { ui: { Box, Text, Button, Input, Svg }, night, columns, cwd, language: options?.language, L: B, nav })}

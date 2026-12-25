@@ -98,8 +98,8 @@ say what you want from the film ("30 seconds, for teachers").
 **Steps** in the row (a panel icon in the desktop app) opens a side panel with the latest still of your film and all
 eleven steps. Press it again to close the panel. Once the film is finished, the row and the panel show a still of the
 film itself, and **Open library** brings you to its day and its words. **Library**, at the top of the panel, holds
-[every finished film](#the-library); **Settings** holds [your brands](#a-folder-for-each-brand) and
-[your habits](#your-habits).
+[every finished film](#the-library), with the one that goes out next on top, in the colour of its cover; **Settings** holds
+[your brands](#a-folder-for-each-brand) and [your habits](#your-habits).
 
 The button needs Claude Code 2.1.287 or later and shows in the terminal, the desktop app's Code tab and the VS Code
 extension. To have it in Traditional Chinese, choose that under **Habits** in the panel's settings, or set the plugin's
