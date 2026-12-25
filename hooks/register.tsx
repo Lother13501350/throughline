@@ -347,7 +347,11 @@ export const register: Register = (on, options) => {
     const made = { film, preview, dur: F.dur ?? 0, shots: F.shots?.length ?? 0 }
     // Once the final is asked for, only the final ends the run.
     if (r.step >= 11) {
-      if ((await madeAt(final)) >= r.since) await update($, run, (x): Run => ({ ...x, ...made, phase: 'done', final }))
+      if ((await madeAt(final)) >= r.since) {
+        // It may have been rendered in the background, after the library was read.
+        await refreshLibrary($, S)
+        await update($, run, (x): Run => ({ ...x, ...made, phase: 'done', final }))
+      }
       return result
     }
     const at = await madeAt(preview)

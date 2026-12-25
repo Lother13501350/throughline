@@ -116,9 +116,10 @@ for (const surface of ['desktop', 'terminal'] as const) {
     const at = under(on, [], null)
     await $.session.start({ cwd: '/work/app', surface, isInteractive: true })
     await $.tool.call({ tool: 'Write', file_path: '/work/app/film/src/film.js', content: '' })
+    // rendered in the background: the film is there only after the command has answered
+    await $.tool.call({ tool: 'Bash', command: 'node /s/tools/tl.mjs final' })
     at.films = [film('film', 'App', '2027-01-04')]
     at.next = 'film'
-    await $.tool.call({ tool: 'Bash', command: 'node /s/tools/tl.mjs final' })
     await $.turn.complete({ turnId: 't1', reason: 'answer', answer: '', durationMs: 1, isAborted: false })
     const ui = await $.ui.mount({ ...BAND, surface })
     expect(await ui.find({ type: 'Text', text: /^S11 · DONE$/ })).toBeDefined()

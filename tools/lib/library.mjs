@@ -35,8 +35,10 @@ export const change = (fn) => locked(path.join(LIBRARY, '.lock'), 'The library',
 export const left = (f) => f.posts.filter((p) => !p.done).length, isOut = (f) => f.posts.length > 0 && !left(f);
 const when = (f) => (f.day ?? '9999') + (f.posts.map((p) => p.after + p.time).sort()[0] ?? '');
 export const inOrder = (films) => films.toSorted((a, b) => (when(a) < when(b) ? -1 : 1));
-// the one that goes out next: planned and not everywhere yet
-export const next = (films) => inOrder(films).find((f) => f.day && !isOut(f)) ?? null;
+// the one that goes out next: planned, and first with a place it has not reached yet. Without a place there is nothing to tick off, so
+// such a film counts until its day is over.
+const dueAt = (f) => f.posts.filter((p) => !p.done).map((p) => `${plus(f.day, p.after)} ${p.time}`).sort()[0] ?? f.day;
+export const next = (films, now = today()) => films.filter((f) => f.day && (f.posts.length ? left(f) : f.day >= now)).toSorted((a, b) => (dueAt(a) < dueAt(b) ? -1 : 1))[0] ?? null;
 export const free = (films, n = 3, from = today()) => { const used = new Set(films.map((f) => f.day)), out = []; for (let d = from; out.length < n; d = plus(d, 1)) if (!used.has(d)) out.push(d); return out; };
 // a film by its name or id; without either the one whose folder this is
 export function need(L, name, cwd = process.cwd()) {
