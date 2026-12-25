@@ -1,4 +1,4 @@
-"""Checks SKILL.md against the Agent Skills specification, that every file it or a reference links to exists,
+"""Checks SKILL.md against the Agent Skills specification, that every file and heading its pages link to exists,
 and that nothing in the repository names a person's home folder."""
 
 import re
@@ -24,10 +24,27 @@ else:
 if len(text.splitlines()) > 500:
     problems.append("SKILL.md: over 500 lines; move detail into references/")
 
-for doc in [skill, *sorted((ROOT / "references").glob("*.md")), ROOT / "README.md", ROOT / "README.zh-Hant.md"]:
-    for link in re.findall(r"\]\(([^)#\s]+)(?:#[^)]*)?\)", doc.read_text(encoding="utf-8")):
+def anchors(doc):
+    """The names GitHub gives a page's headings: lower case, punctuation dropped, spaces as hyphens."""
+    heads = re.findall(r"^#{1,6} (.+)$", re.sub(r"```.*?```", "", doc.read_text(encoding="utf-8"), flags=re.S), re.M)
+    return {re.sub(r"[^\w\- ]", "", h.strip().lower()).replace(" ", "-") for h in heads}
+
+
+pages = [skill, *(p for d in ("references", "docs") for p in sorted((ROOT / d).glob("*.md"))), ROOT / "README.md", ROOT / "README.zh-Hant.md"]
+for doc in pages:
+    page = doc.read_text(encoding="utf-8")
+    for link, anchor in re.findall(r"""(?:\]\(|(?:src|srcset|href)=")([^)"#\s]*)(?:#([^)"\s]*))?[)"]""", page):
+        if anchor and "://" not in link:
+            target = doc.parent / link if link else doc
+            if target.suffix == ".md" and target.exists() and anchor not in anchors(target):
+                problems.append(f"{doc.relative_to(ROOT)}: links to #{anchor} in {target.name}, which has no such heading")
         if "://" not in link and not (doc.parent / link).exists():
             problems.append(f"{doc.relative_to(ROOT)}: links to {link}, which does not exist")
+
+plugin = (ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8")
+for anchor in re.findall(r'throughline#([^"]+)"', plugin):
+    if anchor not in anchors(ROOT / "README.md"):
+        problems.append(f"plugin.json: links to #{anchor} in README.md, which has no such heading")
 
 files = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
 for f in files:

@@ -30,6 +30,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 - `tl final` does not start while the film was planned with a fact that has ended or was corrected since. Once the film is
   finished it writes it into the brand; `tl brand record` adds its idea, colours and handoff.
 
+### Changed
+
+- A new README: three films to watch, a recording of pointing at the preview, pictures of the button and the settings, and
+  answers to common questions. What used to be its long part is now a guide of its own, `docs/guide.md`, in both languages.
+
 ## [0.5.0] - 2026-12-23
 
 ### Added
