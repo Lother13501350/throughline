@@ -1,4 +1,5 @@
 // tl vo-join   delivery/<file>_1080p60.mp4 + audio/film_vo.wav -> ..._VO_...mp4. The picture is copied, not compressed again.
-import fs from 'node:fs'; import { execFileSync } from 'node:child_process'; import { film, run, mb } from './lib/core.mjs';
+import fs from 'node:fs'; import { execFileSync } from 'node:child_process'; import { film, run, mb } from './lib/core.mjs'; import { shelve } from './lib/library.mjs';
 const F = film(), big = `delivery/${F.file}_${F.h || 1080}p${F.fps || 60}.mp4`, md5 = (f) => execFileSync('ffmpeg', ['-v', 'error', '-i', f, '-map', '0:v', '-c', 'copy', '-f', 'md5', '-']).toString().trim();
 for (const f of [big, big.replace(/_\d+p\d+\.mp4$/, '_720p.mp4')]) { if (!fs.existsSync(f)) { console.error(f + ' is not there'); continue; } const out = f.replace(F.file + '_', F.file + '_VO_'); if (run('ffmpeg', ['-y', '-v', 'error', '-i', f, '-i', 'audio/film_vo.wav', '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', f === big ? '320k' : '192k', '-movflags', '+faststart', out])) process.exit(1); console.log(`${out}  ${mb(out)}, picture ${md5(f) === md5(out) ? 'identical' : 'CHANGED'}`); }
+shelve();

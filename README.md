@@ -19,7 +19,7 @@ one idea only your product could have, real footage, motion written in code, mus
 
 **English** · [繁體中文](README.zh-Hant.md)
 
-[Films](#made-with-throughline) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Your brand](#it-remembers-your-brand) · [Questions](#questions) · [Guide](docs/guide.md)
+[Films](#made-with-throughline) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Your brand](#it-remembers-your-brand) · [Library](#it-gets-every-film-ready-to-post) · [Questions](#questions) · [Guide](docs/guide.md)
 
 <br>
 
@@ -126,6 +126,7 @@ agent cannot do by itself: cutting people out of footage, finding the beat in a 
 | **Review** | Every frame checked by the tools; a creative, a motion and a technical pass | |
 | **Preview** | One HTML file that plays offline | **approve it, or point at what to change** |
 | **Final** | 1080p60 MP4, a quality report, a voice-over script, then your voice mixed in | listen |
+| **Ready to post** | A cover, an upright version and the words for each place you post to, on a day in your library | post it |
 
 It stops once, at the preview: a preview costs a minute, a final costs a full render.
 [All eleven steps](docs/guide.md#the-eleven-steps) are in the guide.
@@ -148,6 +149,16 @@ under **Habits**: say it once.
 A website works too: press **New brand** and paste its address. What Claude finds by itself waits for you to confirm it, and
 never replaces what you said. It all stays on your computer, outside your repository.
 [More about brands](docs/guide.md#a-folder-for-each-brand) and [habits](docs/guide.md#your-habits).
+
+## It gets every film ready to post
+
+A finished film lands in your **Library** by itself. Say once where you post, and for whom. From then on every film comes
+with a cover, an upright version, the words for each place, and a day.
+
+<p><img src="docs/library.webp" width="880" alt="The library as a page: the film that goes out next on its own colour, with its cover, its day and the places it goes to; below it the next films with their covers and days, and the days that are still free."></p>
+
+On the day, copy the words, upload the film, tick it off. Throughline posts nothing by itself and never asks for a
+password. [More about the library](docs/guide.md#the-library).
 
 ## Questions
 
@@ -174,7 +185,8 @@ their content needs, unless you name a length.
 <summary><b>Can it make vertical films?</b></summary>
 <br>
 
-Yes: 16:9, 9:16 and 1:1. Say so for one film, or choose it under **Habits** for all of them.
+Yes: 16:9, 9:16 and 1:1. Say so for one film, or choose it under **Habits** for all of them. A 16:9 film also gets an
+upright version for Reels, TikTok and Shorts, which shows the whole picture inside a frame designed for that film.
 
 </details>
 
@@ -238,6 +250,7 @@ to its author: no usage figures, no film, no project files.
 |---|---|
 | Claude Code is open | The button's code sees the shell commands and file edits Claude makes, only to tell which step the film has reached. It keeps that in Claude Code's own state for the session. |
 | You open **Settings** in the panel | `tl brand` and `tl habits` run on your computer: they read and write `~/.throughline/brands` and `~/.throughline/taste.md`, and the panel shows small copies of the pictures and clips in there. While there is no brand yet, it also reads your project's own files for logo, colours, typefaces and words; it changes none of them. |
+| You open the **Library** | `tl library` runs on your computer and keeps days, places, words and covers in `~/.throughline/library`. The page comes from a local server on `127.0.0.1`, at an address only that page knows; it shows a film's files in their folder when you press them. Nothing is posted or sent anywhere. |
 | You read a brand from a website | Opens that address in a headless browser, or fetches the page and its stylesheets where there is none, as a visitor would. Its logo is downloaded to `~/.throughline/found`, and copied into the brand if you save it. |
 | You press **Make** | It puts a written request in the prompt box and sends it to Claude, as if you had typed it. |
 | You press **Send to Claude** in the preview | The page hands your list of changes to the local server on `127.0.0.1`, which writes it to the film's `work/asked.json`; the button then sends it to Claude as a message. Nothing goes to anyone else. |

@@ -1,0 +1,257 @@
+import { expect, test } from 'claude-code/testing'
+import type { TestBody } from 'claude-code/testing'
+
+import { bigDate, coverArt, coverStrip } from '../hooks/look'
+import { dueNow, filmIn, libraryWords, saidAbove } from '../hooks/library'
+import type { Listed } from '../types'
+
+const BAND = {
+  plugin: 'motiarc-throughline', component: 'AbovePrompt',
+  props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 10, bodyColumns: 100, scroll: { offset: 0, bodyRows: 10 }, view: {} },
+} as const
+const PANEL = {
+  plugin: 'motiarc-throughline', component: 'Pane', requestId: 'film',
+  props: { title: 'Throughline', isFocused: false, bodyColumns: 34, placement: 'dock', scroll: { offset: 0, bodyRows: 30 }, view: {} },
+} as const
+// The test's own clock is a stand-in; this one runs.
+declare function setTimeout(fn: () => void, ms: number): unknown
+const JPG = '/9j/4AAQSkZJRgABAQ=='
+const NOON = new Date(2027, 0, 2, 12).getTime()
+
+type Told = { id: string; name: string; folder: string; colour: string; day: string | null; isStill: boolean; cover: string; posts: { time: string; after: number; done: boolean }[] }
+const film = (id: string, name: string, day: string | null, done = 0): Told => ({
+  id, name, day, folder: `/work/app/${id}`, colour: '#2F5FEB', isStill: false, cover: `/home/library/${id}/cover.jpg`,
+  posts: [{ time: '22:00', after: 0 }, { time: '22:00', after: 0 }, { time: '08:00', after: 1 }].map((p, i) => ({ ...p, done: i < done })),
+})
+type On = Parameters<TestBody>[1]
+// Stands for the engine, for `tl library` and for the page's server.
+function under(on: On, films: Told[], next: string | null) {
+  const at = { films, next, error: undefined as string | undefined, reads: 0, now: NOON, opened: [] as string[][], app: [] as { tool: string; url?: unknown }[], filled: [] as string[], sent: [] as string[], hasBox: true, hasApp: true, isGone: false, servers: [] as string[][], tell: (_: string) => {} }
+  const lines: string[] = []
+  let wake = () => {}
+  at.tell = (line) => {
+    lines.push(`${line}\n`)
+    wake()
+  }
+  on('clock.now', () => ({ value: at.now }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('tool.call', () => ({ result: {} }))
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+  on('session.info', () => ({ value: { platform: 'macos', transcriptPath: '/t.jsonl' } as never }))
+  on('fs.exists', () => ({ value: true }))
+  on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs: Number.MAX_SAFE_INTEGER, isLink: false } }))
+  on('fs.read', () => ({ value: JSON.stringify({ file: 'App', dur: 86 }) }))
+  on('prompt.fill', (_, e) => {
+    if (at.hasBox) at.filled.push(e.text)
+    return { isFilled: at.hasBox } as never
+  })
+  on('prompt.submit', (_, e) => {
+    at.sent.push(e.text)
+    return { text: e.text }
+  })
+  on('process.spawn', async function* (_, e) {
+    at.servers.push([...e.argv])
+    yield { stream: 'stdout', text: 'http://127.0.0.1:5123/secret/library\n' }
+    for (;;) {
+      while (lines.length) yield { stream: 'stdout', text: lines.shift() ?? '' }
+      await new Promise<void>((resolve) => { wake = resolve })
+    }
+  })
+  on('mcp.call', (_, e) => {
+    at.app.push({ tool: e.tool, url: e.args.url })
+    return { value: { content: [{ type: 'text', text: '{ "tabId": "tab-7" }' }], isError: !at.hasApp } }
+  })
+  on('process.run', (_, e) => {
+    const file = String(e.argv[1]), out = (stdout: string) => ({ value: { exitCode: 0, stdout, stderr: '' } as never })
+    if (file.endsWith('/tools/library.mjs')) {
+      at.reads++
+      return out(at.isGone ? '' : JSON.stringify({ places: [], next: at.next, films: at.films, ...(at.error ? { error: at.error } : {}) }))
+    }
+    if (file.endsWith('/tools/thumbs.mjs')) return out(JSON.stringify(e.argv.slice(6).map(() => JPG)))
+    if (!file.endsWith('.mjs')) at.opened.push([...e.argv])
+    return out('')
+  })
+  return at
+}
+const settle = () => new Promise<void>((resolve) => { setTimeout(resolve, 20) })
+
+for (const surface of ['desktop', 'terminal'] as const) {
+  test(`on the day a film goes out the row says so, on the ${surface}`, async ($, on) => {
+    const at = under(on, [film('oreo', 'Oreo’s new logo', '2027-01-02'), film('tea', 'Tea', '2027-01-04')], 'oreo')
+    await $.session.start({ cwd: '/work/app', surface, isInteractive: true })
+    await settle()
+    const ui = await $.ui.mount({ ...BAND, surface })
+    expect(await ui.find({ type: 'Text', text: /^NEXT · TODAY, 22:00$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^Oreo’s new logo$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^Goes to 3 places$/ })).toBeDefined()
+    // Making a film stays one press away.
+    expect(await ui.find({ key: 'start' })).toBeDefined()
+    await ui.press({ key: 'open-library' })
+    if (surface === 'desktop') expect(at.app).toContainEqual({ tool: 'preview_start', url: 'http://127.0.0.1:5123/secret/library#' })
+    else expect(at.opened).toEqual([['open', 'http://127.0.0.1:5123/secret/library#']])
+    // It is ticked off on the page: out in two places, and the third waits for tomorrow.
+    at.films = [film('oreo', 'Oreo’s new logo', '2027-01-02', 2)]
+    at.tell('changed')
+    await settle()
+    expect(await ui.find({ type: 'Text', text: /^THROUGHLINE$/ })).toBeDefined()
+    await ui.unmount()
+  })
+
+  test(`a film that waits for tomorrow leaves the row alone, and is late the day after, on the ${surface}`, async ($, on) => {
+    const at = under(on, [film('oreo', 'Oreo’s new logo', '2027-01-02', 2), film('tea', 'Tea', '2027-01-04')], 'oreo')
+    await $.session.start({ cwd: '/work/app', surface, isInteractive: true })
+    await settle()
+    let ui = await $.ui.mount({ ...BAND, surface })
+    expect(await ui.find({ type: 'Text', text: /^THROUGHLINE$/ })).toBeDefined()
+    await ui.unmount()
+    at.now += 2 * 86_400_000
+    ui = await $.ui.mount({ ...BAND, surface })
+    expect(await ui.find({ type: 'Text', text: /^NEXT · JAN 3, 08:00$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^2 of 3 posted$/ })).toBeDefined()
+    await ui.unmount()
+  })
+
+  test(`a finished film opens in the library, on the ${surface}`, async ($, on) => {
+    const at = under(on, [], null)
+    await $.session.start({ cwd: '/work/app', surface, isInteractive: true })
+    await $.tool.call({ tool: 'Write', file_path: '/work/app/film/src/film.js', content: '' })
+    at.films = [film('film', 'App', '2027-01-04')]
+    at.next = 'film'
+    await $.tool.call({ tool: 'Bash', command: 'node /s/tools/tl.mjs final' })
+    await $.turn.complete({ turnId: 't1', reason: 'answer', answer: '', durationMs: 1, isAborted: false })
+    const ui = await $.ui.mount({ ...BAND, surface })
+    expect(await ui.find({ type: 'Text', text: /^S11 · DONE$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^01:26$/ })).toBeDefined()
+    expect(await ui.find({ key: 'open-film' })).toBeUndefined()
+    await ui.press({ key: 'open-library' })
+    if (surface === 'desktop') expect(at.app.find((x) => x.tool === 'preview_start')?.url).toBe('http://127.0.0.1:5123/secret/library#film')
+    else expect(at.opened.at(-1)).toEqual(['open', 'http://127.0.0.1:5123/secret/library#film'])
+    await ui.press({ key: 'another' })
+    expect(await ui.find({ key: 'start' })).toBeDefined()
+    await ui.unmount()
+  })
+}
+
+test('a film that is not in the library opens as a file', async ($, on) => {
+  const at = under(on, [film('tea', 'Tea', null)], null)
+  await $.session.start({ cwd: '/work/app', surface: 'desktop', isInteractive: true })
+  await $.tool.call({ tool: 'Write', file_path: '/work/app/film/src/film.js', content: '' })
+  await $.tool.call({ tool: 'Bash', command: 'node /s/tools/tl.mjs final' })
+  await $.turn.complete({ turnId: 't1', reason: 'answer', answer: '', durationMs: 1, isAborted: false })
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await ui.find({ key: 'open-library' })).toBeUndefined()
+  await ui.press({ key: 'open-film' })
+  expect(at.opened.at(-1)?.at(-1)).toBe('/work/app/film/delivery/App_1080p60.mp4')
+  await ui.unmount()
+})
+
+for (const surface of ['desktop', 'terminal', 'vscode', 'mobile'] as const) {
+  test(`the panel's library: the next film, and the ones after it, on the ${surface}`, async ($, on) => {
+    const at = under(on, [film('oreo', 'Oreo’s new logo', '2027-01-02', 1), film('tea', 'Tea', '2027-01-04'), film('moon', 'Moon', null), film('lego', 'Lego', '2027-01-01', 3)], 'oreo')
+    await $.session.start({ cwd: '/work/app', surface, isInteractive: true })
+    const ui = await $.ui.mount({ ...PANEL, surface })
+    await ui.press({ key: 'tab-library' })
+    expect(await ui.find({ type: 'Text', text: /^Saturday, 22:00$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^1 of 3 posted$/ })).toBeDefined()
+    expect(await ui.find({ key: 'open-tea' })).toBeDefined()
+    // One without a day waits at the end; one that is out is no longer here.
+    expect(await ui.find({ key: 'open-moon' })).toBeDefined()
+    expect(await ui.find({ key: 'open-lego' })).toBeUndefined()
+    await ui.press({ key: 'open-tea' })
+    if (surface === 'desktop') {
+      expect(at.app.find((x) => x.tool === 'preview_start')?.url).toBe('http://127.0.0.1:5123/secret/library#tea')
+      // While its page is open, that one turns to the next film; no second one opens.
+      at.tell('pages 1')
+      await settle()
+      await ui.press({ key: 'open-moon' })
+      expect(at.app.filter((x) => x.tool === 'preview_start')).toHaveLength(1)
+      expect(at.app).toContainEqual({ tool: 'navigate', url: 'http://127.0.0.1:5123/secret/library#moon' })
+    }
+    expect(at.servers).toHaveLength(1)
+    // The settings are one tab further.
+    await ui.press({ key: 'tab-film' })
+    expect(await ui.find({ key: 'open-tea' })).toBeUndefined()
+    await ui.unmount()
+  })
+}
+
+test('what the page asks for waits in the prompt box, or is sent where there is none', async ($, on) => {
+  const at = under(on, [film('oreo', 'Oreo’s new logo', '2027-01-02')], 'oreo')
+  await $.session.start({ cwd: '/work/app', surface: 'desktop', isInteractive: true })
+  await settle()
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'open-library' })
+  at.tell('ask "Make a film for Jan 5."')
+  await settle()
+  expect(at.filled).toEqual(['Make a film for Jan 5.'])
+  expect(at.sent).toHaveLength(0)
+  at.hasBox = false
+  at.tell('ask "Write the posts for \\"Tea\\"."')
+  await settle()
+  expect(at.sent).toEqual(['Write the posts for "Tea".'])
+  // What is no message is not one.
+  at.tell('ask {"text":"no"}')
+  at.tell('something else')
+  await settle()
+  expect(at.sent).toHaveLength(1)
+  await ui.unmount()
+})
+
+test('an empty library, one that cannot be read, and none at all', async ($, on) => {
+  const at = under(on, [], null)
+  await $.session.start({ cwd: '/work/app', surface: 'desktop', isInteractive: true })
+  const ui = await $.ui.mount({ ...PANEL, surface: 'desktop' })
+  await ui.press({ key: 'tab-library' })
+  expect(await ui.find({ type: 'Text', text: /^No films yet$/ })).toBeDefined()
+  at.error = 'library.json cannot be read'
+  await ui.press({ key: 'tab-library' })
+  expect(await ui.find({ type: 'Text', text: /^library\.json cannot be read$/ })).toBeDefined()
+  at.isGone = true
+  await ui.press({ key: 'tab-library' })
+  expect(await ui.find({ type: 'Text', text: /node did not answer/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('the library speaks Traditional Chinese', { options: { language: 'zh-Hant' } }, async ($, on) => {
+  const at = under(on, [film('oreo', 'Oreo 的新標誌', '2027-01-02')], 'oreo')
+  await $.session.start({ cwd: '/work/app', surface: 'desktop', isInteractive: true })
+  await settle()
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /^接下來 · 今天 22:00$/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^要發到 3 個地方$/ })).toBeDefined()
+  expect((await ui.find({ key: 'open-library' }))?.text).toContain('打開作品庫')
+  await ui.press({ key: 'open-library' })
+  expect(at.servers[0]).toContain('zh-Hant')
+  await ui.unmount()
+})
+
+test('which film is due, and whose folder it is', () => {
+  const f = (goes?: { day: string; time: string }): Listed => ({ id: 'a', name: 'A', folder: 'C:\\work\\a', colour: '#000000', isStill: false, cover: '', goes, places: 2, left: 2 })
+  const lib = (x: Listed) => ({ next: 'a', films: [x] })
+  expect(dueNow(lib(f({ day: '2027-01-02', time: '22:00' })), NOON)?.id).toBe('a')
+  expect(dueNow(lib(f({ day: '2027-01-03', time: '00:10' })), NOON)).toBeUndefined()
+  expect(dueNow(lib(f()), NOON)).toBeUndefined()
+  expect(dueNow(null, NOON)).toBeUndefined()
+  expect(filmIn(lib(f()), 'C:/work/a')?.id).toBe('a')
+  expect(filmIn(lib(f()), undefined)).toBeUndefined()
+  // without a place to go to there is a day, and no time
+  expect(saidAbove(libraryWords('en'), { ...f({ day: '2027-01-02', time: '' }), places: 0 }, NOON)).toEqual({ head: 'NEXT · TODAY', line: 'A', small: '' })
+})
+
+test('its drawings hold no foreign markup', () => {
+  expect(bigDate('<b>', '#FFF')).not.toContain('<b>')
+  expect(coverArt(undefined, { colour: 'red"/><script>', isStill: false }, 27, 48, 3)).not.toContain('script')
+  expect(coverStrip(JPG, { colour: '#2F5FEB', isStill: true })).toContain('height="60"')
+})
+
+test('the panel’s three pages stay in one line: where they need the room, the word at the top goes', async ($, on) => {
+  under(on, [film('oreo', 'Oreo’s new logo', '2027-01-02')], 'oreo')
+  await $.session.start({ cwd: '/work/app', surface: 'desktop', isInteractive: true })
+  for (const [bodyColumns, hasName] of [[34, false], [50, true]] as const) {
+    const ui = await $.ui.mount({ ...PANEL, props: { ...PANEL.props, bodyColumns }, surface: 'desktop' })
+    expect(await ui.find({ key: 'tab-library' })).toBeDefined()
+    expect((await ui.find({ type: 'Text', text: /^THROUGHLINE$/ })) !== undefined).toBe(hasName)
+    await ui.unmount()
+  }
+})

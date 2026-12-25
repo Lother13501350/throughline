@@ -213,7 +213,7 @@ test('the preview plays in the app itself, and in the browser when the app canno
   on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs: packedAt, isLink: false } }))
   on('fs.read', (_, e) => ({ value: String(e.path).endsWith('now.png') ? ({ base64: PNG } as never) : String(e.path).endsWith('now.json') ? '{"t":1,"shot":1,"shots":1}' : JSON.stringify({ file: 'App' }) }))
   on('process.run', (_, e) => {
-    opened.push([...e.argv])
+    if (!String(e.argv[1]).endsWith('/tools/library.mjs')) opened.push([...e.argv])
     return { value: { exitCode: 0, stdout: '', stderr: '' } as never }
   })
   on('mcp.call', (_, e) => {

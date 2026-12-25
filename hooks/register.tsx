@@ -1,15 +1,18 @@
 // The button above the prompt: one press asks Claude to make a film of the project the
 // session is in, and the row then follows the skill's eleven steps from what Claude does
 // (the tl commands it runs, the film documents it writes), up to the preview and the film.
-// A side panel shows the same film larger: its latest frame and all eleven steps. Its second page holds the brands.
+// Once a film is done it is in the library, and on the day it goes out the row says so.
+// A side panel shows the same film larger: its latest frame and all eleven steps. Its other pages are the library and the settings.
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderNode } from 'claude-code'
 
 import type { Frame, Run, Tab } from '../types'
+import { asked, openBeside } from './beside'
 import { brandWords, brandsPage, firstLook, refresh, refreshSeen } from './brands'
 import { habitsPage, refreshHabits } from './habits'
+import { coverIn, dueNow, filmIn, libraryPage, libraryWords, openLibrary, readLibrary, refreshLibrary, saidAbove } from './library'
 import { openFile } from './open'
-import { INK, LINE, MUTED, NIGHT, ORANGE, ORANGE_LIT, PANEL_ICON, PLAY, REC, clock, code, emptyFrame, mark, ruler, rulerText, tallness } from './look'
+import { INK, LINE, MUTED, NIGHT, ORANGE, ORANGE_LIT, PANEL_ICON, PLAY, REC, clock, code, coverStrip, emptyFrame, mark, ruler, rulerText, tallness } from './look'
 
 const IDLE: Run = { phase: 'idle', step: 0, since: 0, conceptWrites: 0 }
 const run = atom({ plugin: 'motiarc-throughline', key: 'run' } as const, IDLE)
@@ -41,6 +44,7 @@ const WORDS = {
     openPreview: 'Open preview',
     makeFinal: 'Make the final',
     done: 'Your film is ready',
+    finished: 'Done',
     openFilm: 'Open film',
     another: 'Make another',
     panel: 'Steps',
@@ -76,6 +80,7 @@ const WORDS = {
     openPreview: '打開預覽',
     makeFinal: '做正式版',
     done: '影片完成了',
+    finished: '完成',
     openFilm: '打開影片',
     another: '再做一部',
     panel: '步驟',
@@ -198,13 +203,14 @@ async function togglePanel($: EngineInterface, surface: string) {
 }
 
 // What can be pressed now, the main action last.
-type Action = { key: string; label: string; main?: true; press: (surface: string) => unknown }
-function actions($: EngineInterface, L: Words, r: Run): Action[] {
+// `isCalm`: black on the orange, without an arrow
+type Action = { key: string; label: string; main?: true; isCalm?: true; press: (surface: string) => unknown }
+function actions($: EngineInterface, L: Words, r: Run, toLibrary?: Action): Action[] {
   const reset = () => update($, run, (): Run => IDLE)
   if (r.phase === 'working') return [{ key: 'stop', label: L.stop, press: () => stop($) }]
   if (r.phase === 'stopped') return [{ key: 'close', label: L.close, press: reset }, { key: 'resume', label: L.resume, main: true, press: () => send($, L.askResume) }]
   if (r.phase === 'preview') return [{ key: 'open-preview', label: L.openPreview, press: (surface) => openPreview($, surface, r.preview, L.noFile) }, { key: 'final', label: L.makeFinal, main: true, press: () => send($, L.askFinal) }]
-  if (r.phase === 'done') return [{ key: 'another', label: L.another, press: reset }, { key: 'open-film', label: L.openFilm, main: true, press: () => openFile($, r.final, L.noFile) }]
+  if (r.phase === 'done') return [{ key: 'another', label: L.another, press: reset }, toLibrary ?? { key: 'open-film', label: L.openFilm, main: true, press: () => openFile($, r.final, L.noFile) }]
   return [{ key: 'start', label: L.start, main: true, press: () => send($, L.ask) }]
 }
 
@@ -237,66 +243,13 @@ async function take($: EngineInterface, preview: string, text: string) {
   await $.prompt.submit({ text, asUser: true }).catch(() => undefined)
 }
 
-// The address of a local server for one preview, started once and kept until the session ends.
-const served = new Map<string, Promise<string | undefined>>()
-// How many pages show it now, and the tab it was opened in, so that it is not opened a second time.
-const pages = new Map<string, number>()
-const tabs = new Map<string, string>()
-function serve($: EngineInterface, file: string): Promise<string | undefined> {
-  const known = served.get(file)
-  if (known) return known
-  const address = new Promise<string | undefined>((resolve) => {
-    void (async () => {
-      try {
-        let said = ''
-        for await (const { stream, text } of $.process.spawn({ argv: ['node', `${$.plugin.root}/tools/serve.mjs`, file] })) {
-          if (stream !== 'stdout') continue
-          said += text
-          const lines = said.split('\n')
-          said = lines.pop() ?? ''
-          for (const line of lines) {
-            if (line.startsWith('http:')) resolve(line.trim())
-            if (line.startsWith('pages ')) pages.set(file, Number(line.slice(6)))
-            const words = line.startsWith('ask ') ? parse<{ text: string }>(`{"text":${line.slice(4)}}`).text : undefined
-            if (words) await take($, file, words)
-          }
-        }
-      } catch {
-        // Without it the preview opens in the computer's browser.
-      }
-      served.delete(file)
-      pages.delete(file)
-      resolve(undefined)
-    })()
-  })
-  served.set(file, address)
-  return address
-}
-
-// Opens the preview in the desktop app's own browser and brings that column on screen: a page opened in a closed
-// column stays out of sight. It comes from a small local server, so the page can send back what the person pointed
-// at, and because that browser takes no file over 20 MB. False when the app did not open it.
-async function playBeside($: EngineInterface, file: string): Promise<boolean> {
-  const show = () => $.mcp.call('ccd_view', 'show_pane', { pane: 'preview' }).catch(() => undefined)
-  const tab = tabs.get(file)
-  if (tab && pages.get(file)) {
-    const there = await $.mcp.call('Claude Browser', 'tabs_select', { tabId: tab }).catch(() => undefined)
-    if (there && !there.isError) {
-      await show()
-      return true
-    }
-  }
-  const open = (address: string) => $.mcp.call('Claude Browser', 'preview_start', { url: address }).catch(() => undefined)
-  const address = await serve($, file)
-  let opened = address ? await open(address) : undefined
-  // Without the server it still plays from the file; what is pointed at is then copied to be pasted here.
-  if (!opened || opened.isError) opened = await open(`file://${file.startsWith('/') ? '' : '/'}${encodeURI(file).replace(/#/g, '%23').replace(/\?/g, '%3F')}`)
-  if (!opened || opened.isError) return false
-  const opens = /"tabId":\s*"([^"]+)"/.exec(opened.content.map((x) => (x.type === 'text' ? x.text : '')).join('\n'))?.[1]
-  if (opens) tabs.set(file, opens)
-  await show()
-  return true
-}
+// Opens the preview in the desktop app's own browser column. From its local server the page can send back what the person pointed
+// at, and that browser takes no file over 20 MB; without the server it still plays from the file.
+const playBeside = ($: EngineInterface, file: string): Promise<boolean> =>
+  openBeside($, { key: file, argv: ['node', `${$.plugin.root}/tools/serve.mjs`, file], heard: async (line) => {
+    const words = asked(line)
+    if (words) await take($, file, words)
+  } }, { file })
 
 // Anywhere but the desktop app, or if that fails, the preview opens in the computer's browser.
 async function openPreview($: EngineInterface, surface: string, file: string | undefined, missing: string) {
@@ -304,9 +257,18 @@ async function openPreview($: EngineInterface, surface: string, file: string | u
   return openFile($, file, missing)
 }
 
+// The button to the library, on the page of one film if there is an id.
+const toLibrary = ($: EngineInterface, language: unknown, id?: string): Action => ({ key: 'open-library', label: libraryWords(language).open, main: true, isCalm: true, press: (surface) => openLibrary($, surface, { language, id }) })
+// The finished film's place in the library, once it is there.
+async function itsPlace($: EngineInterface, r: Run, language: unknown): Promise<Action | undefined> {
+  const f = r.phase === 'done' ? filmIn(await readLibrary($), r.film) : undefined
+  return f && toLibrary($, language, f.id)
+}
+
 export const register: Register = (on, options) => {
   const L = WORDS[options?.language === 'zh-Hant' ? 'zh-Hant' : 'en']
   const B = brandWords(options?.language)
+  const S = libraryWords(options?.language)
   let cwd = ''
 
   on('session.start', async ($, e, next) => {
@@ -314,6 +276,8 @@ export const register: Register = (on, options) => {
     // Changing an option starts this module anew in the middle of a turn, which goes on.
     const status = (await $.session.info().catch(() => undefined))?.state?.status
     if (status !== 'busy' && status !== 'waiting') await update($, busy, () => false)
+    // Whether a film goes out today. Nobody waits for it.
+    void refreshLibrary($, S).catch(() => undefined)
     return next(e)
   })
 
@@ -345,6 +309,7 @@ export const register: Register = (on, options) => {
       await seeFrame($, cwd)
       // These change a brand's folder, which the panel may be showing.
       if (tlCommands(e.command).some((c) => c === 'brand' || c === 'new' || c === 'final')) await refreshSeen($, cwd, B)
+      if (tlCommands(e.command).some((c) => c === 'library' || c === 'final' || c === 'cover' || c === 'upright')) await refreshLibrary($, S)
       if (tlCommands(e.command).includes('habits')) await refreshHabits($, options?.language, true)
       return result
     }
@@ -366,7 +331,8 @@ export const register: Register = (on, options) => {
     if (e.agentId !== undefined) return result
     await update($, busy, () => false)
     const shown = await read($, tab)
-    if (shown !== 'film') await refreshSeen($, cwd, B)
+    if (shown === 'brands' || shown === 'habits') await refreshSeen($, cwd, B)
+    if (shown === 'library') await refreshLibrary($, S)
     // Claude, or the person, may have written into the file itself.
     if (shown === 'habits') await refreshHabits($, options?.language, true)
     await seeFrame($, cwd)
@@ -381,7 +347,7 @@ export const register: Register = (on, options) => {
     const made = { film, preview, dur: F.dur ?? 0, shots: F.shots?.length ?? 0 }
     // Once the final is asked for, only the final ends the run.
     if (r.step >= 11) {
-      if ((await madeAt(final)) >= r.since) await update($, run, (x): Run => ({ ...x, ...made, phase: 'done', final, format: `${F.h || 1080}p${F.fps || 60}` }))
+      if ((await madeAt(final)) >= r.since) await update($, run, (x): Run => ({ ...x, ...made, phase: 'done', final }))
       return result
     }
     const at = await madeAt(preview)
@@ -405,7 +371,7 @@ export const register: Register = (on, options) => {
     return (
       <Button key={a.key} label={a.label} plain onPress={press}>
         <Box key={`${a.key}-face`} paddingX="sm" paddingY={0} gap="xs" borderStyle="round" borderColor={a.main ? ORANGE : LINE} backgroundColor={rest} hover={a.main ? { backgroundColor: ORANGE_LIT, borderColor: ORANGE_LIT } : { borderColor: MUTED }}>
-          <Text color={a.main ? '#FFFFFF' : INK} weight="semibold" wrap="truncate-end">{a.main && a.key !== 'start' ? `${a.label} →` : a.label}</Text>
+          <Text color={a.isCalm ? '#000000' : a.main ? '#FFFFFF' : INK} weight="semibold" wrap="truncate-end">{a.main && !a.isCalm && a.key !== 'start' ? `${a.label} →` : a.label}</Text>
         </Box>
       </Button>
     )
@@ -427,10 +393,10 @@ export const register: Register = (on, options) => {
   const say = (r: Run, isWaiting: boolean) => {
     const n = r.phase === 'idle' ? 0 : r.phase === 'done' ? 11 : r.phase === 'preview' ? 10 : Math.max(1, r.step)
     const length = [r.shots ? L.shots(r.shots) : '', r.dur ? clock(r.dur) : '']
-    const small = r.phase === 'preview' ? length : r.phase === 'done' ? [r.format ?? '', r.dur ? clock(r.dur) : '', 'MP4'] : r.frame?.shot ? [`${L.shot} ${r.frame.shot} / ${r.frame.shots}`] : []
+    const small = r.phase === 'preview' ? length : r.phase === 'done' ? length.slice(1) : r.frame?.shot ? [`${L.shot} ${r.frame.shot} / ${r.frame.shots}`] : []
     return {
       n,
-      head: `${code(n)} · ${n ? L.steps[n - 1] : L.ready}`.toUpperCase(),
+      head: `${code(n)} · ${r.phase === 'done' ? L.finished : n ? L.steps[n - 1] : L.ready}`.toUpperCase(),
       line: r.phase === 'working' ? (r.asked ? (isWaiting ? L.begins : L.queued) : isWaiting ? L.waiting : L.doing[n - 1]) : r.phase === 'stopped' ? L.stopped : r.phase === 'preview' ? L.preview : r.phase === 'done' ? L.done : L.start,
       small: small.filter(Boolean).join(' · ').toUpperCase(),
     }
@@ -446,7 +412,7 @@ export const register: Register = (on, options) => {
     const ink = night ? { color: INK } : {}
     const faint = night ? { color: MUTED } : { dimColor: true }
     const w = say(r, !e.props.isWorking)
-    const can = actions($, L, r).filter((a) => a.key !== 'stop' || e.props.isWorking || r.asked)
+    const can = actions($, L, r, await itsPlace($, r, options?.language)).filter((a) => a.key !== 'stop' || e.props.isWorking || r.asked)
     const button = (a: Action) => pill({ Box, Text, Button }, night, a)
     const steps = night && Svg ? (
       <Button key="panel" label={L.panel} plain onPress={async (press) => { await togglePanel($, press.surface) }}>
@@ -458,6 +424,28 @@ export const register: Register = (on, options) => {
     // The dark ground stays inside the row's own edges: past them it would cover another plugin's row.
     const ground = night ? { backgroundColor: NIGHT, borderStyle: 'round', borderColor: LINE, paddingX: 'md' as const, paddingY: 'xs' as const } : {}
 
+    const due = r.phase === 'idle' ? dueNow(await readLibrary($), await $.clock.now()) : undefined
+    if (due) {
+      const said = saidAbove(S, due, await $.clock.now())
+      const start = can.map((a): Action => ({ ...a, main: undefined }))
+      return (
+        <Box gap="md" alignItems="center" {...ground}>
+          {night && Svg && <Svg source={coverStrip(await coverIn($, due), due)} alt="" width={107} height={60} />}
+          <Box flexDirection="column" flexGrow={1} flexShrink={1} gap={night ? 'xs' : 0}>
+            <Text mono size="footnote" color={ORANGE} wrap="truncate-end">{said.head}</Text>
+            <Text weight="semibold" wrap="truncate-end" {...ink}>{said.line}</Text>
+            {said.small !== '' && <Text size="footnote" wrap="truncate-end" {...faint}>{said.small}</Text>}
+          </Box>
+          <Box flexDirection={night ? 'column' : 'row'} alignItems={night ? 'flex-end' : 'center'} gap={night ? 'xs' : 'sm'}>
+            {button(toLibrary($, options?.language))}
+            <Box gap="sm" alignItems="center">
+              {steps}
+              {start.map(button)}
+            </Box>
+          </Box>
+        </Box>
+      )
+    }
     if (r.phase === 'idle') {
       return (
         <Box gap="sm" alignItems="center" {...ground}>
@@ -548,12 +536,13 @@ export const register: Register = (on, options) => {
     const goTo = async (to: typeof page) => {
       if (to === 'brands') await refresh($, cwd, B)
       if (to === 'habits') await refreshHabits($, options?.language)
+      if (to === 'library') await refreshLibrary($, S)
       await update($, tab, () => to)
       if (to === 'brands') await firstLook($, cwd, B)
     }
-    const turnTo = (to: 'film' | 'brands', label: string) => {
+    const turnTo = (to: 'film' | 'library' | 'brands', label: string) => {
       const press = () => goTo(to)
-      const isOn = (page === 'film') === (to === 'film')
+      const isOn = (page === 'habits' ? 'brands' : page) === to
       return night ? (
         <Button key={`tab-${to}`} label={label} plain onPress={press}>
           <Box flexDirection="column" gap={0.2}>
@@ -569,19 +558,24 @@ export const register: Register = (on, options) => {
         : night ? <Button key={`to-${to}`} label={label} plain onPress={() => goTo(to)}><Box><Text size="title" weight="bold" color={MUTED}>{label}</Text></Box></Button>
         : <Button key={`to-${to}`} label={label} plain onPress={() => goTo(to)} />
     const nav = <Box gap={night ? 'md' : 1} alignItems="center">{name('brands', B.title)}{name('habits', B.habits)}</Box>
+    // The app's title above says Throughline already: where the three pages need the room, the word goes and the mark stays.
+    const words = [...`${L.film}${S.title}${L.settings}`].reduce((n, c) => n + (c > '\u2e80' ? (night ? 12 : 2) : night ? 6.5 : 1), 0)
+    const hasName = night ? columns * 8.4 > words + 145 : columns > words + 18
     const head = (
       <Box gap="sm" alignItems="center" {...(night ? { width: columns } : {})}>
         {Svg && <Svg source={mark(isMarkLive, night ? NIGHT : undefined)} alt="" width={18} height={18} isInteractive={isMarkLive} />}
-        <Text mono weight="medium" size="footnote" {...ink}>THROUGHLINE</Text>
+        {hasName && <Text mono weight="medium" size="footnote" {...ink}>THROUGHLINE</Text>}
         <Box flexGrow={1} />
-        <Box gap={night ? 'md' : 1}>{turnTo('film', L.film)}{turnTo('brands', L.settings)}</Box>
+        <Box gap={night ? 'md' : 1}>{turnTo('film', L.film)}{turnTo('library', S.title)}{turnTo('brands', L.settings)}</Box>
       </Box>
     )
     if (page !== 'film') {
       return (
         <Box flexDirection="column" gap={night ? 'md' : 1} {...(night ? { padding: 'md' as const } : {})} {...ground}>
           {head}
-          {page === 'brands'
+          {page === 'library'
+            ? await libraryPage($, { ui: { Box, Text, Button, Svg }, night, L: S, open: (surface, id) => openLibrary($, surface, { language: options?.language, id }), button: pill({ Box, Text, Button }, night, toLibrary($, options?.language)) })
+            : page === 'brands'
             ? await brandsPage($, { ui: { Box, Text, Button, Image, Input, Svg }, night, columns, cwd, L: B, nav, toHabits: () => goTo('habits') })
             : await habitsPage($, { ui: { Box, Text, Button, Input, Svg }, night, columns, cwd, language: options?.language, L: B, nav })}
         </Box>
@@ -618,7 +612,7 @@ export const register: Register = (on, options) => {
         {Svg ? <Svg source={ruler(w.n)} alt={L.progress(w.n)} width={200} height={10} /> : <Text color={ORANGE}>{rulerText(w.n)}</Text>}
         <Text size="footnote" {...faint}>{r.phase === 'idle' ? L.about : r.phase === 'preview' ? L.change : w.line}</Text>
         <Box gap="sm" flexWrap="wrap">
-          {actions($, L, r).filter((a) => a.key !== 'stop' || isBusy || r.asked).map((a) => pill({ Box, Text, Button }, night, a))}
+          {actions($, L, r, await itsPlace($, r, options?.language)).filter((a) => a.key !== 'stop' || isBusy || r.asked).map((a) => pill({ Box, Text, Button }, night, a))}
         </Box>
       </Box>
     )

@@ -173,7 +173,7 @@ export async function firstLook($: EngineInterface, cwd: string, L: Words) {
 const PICTURE = /\.(png|jpe?g|webp|gif|avif|tiff?|svg|mp4|mov|m4v|webm)$/i
 const small = new Map<string, Promise<string | undefined>>(), failed = new Set<string>()
 type Size = { w: number; h: number; fit: 'cover' | 'contain'; kind: 'png' | 'jpg' }
-async function pictures($: EngineInterface, files: string[], { w, h, fit, kind }: Size): Promise<(string | undefined)[]> {
+export async function pictures($: EngineInterface, files: string[], { w, h, fit, kind }: Size): Promise<(string | undefined)[]> {
   const keys = await Promise.all(files.map(async (f) => `${w}x${h} ${kind} ${f} ${(await $.fs.stat(f.replace(/@\d+$/, '')).catch(() => undefined))?.mtimeMs ?? 0}`))
   const missing = keys.flatMap((k, i) => (small.has(k) ? [] : [{ k, f: files[i] ?? '' }])).filter((x, i, all) => all.findIndex((y) => y.k === x.k) === i)
   if (missing.length) {

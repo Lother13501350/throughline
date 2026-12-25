@@ -98,7 +98,7 @@ Read the reference for a step when you reach it, not before.
 | 8 Effects | `audio/sound.py`, on the final timing | [references/sound.md](references/sound.md) |
 | 9 Review | three reviews, the logo ending check, fixes | [references/review.md](references/review.md) |
 | 10 Preview | `delivery/<film>_preview.html` - **stop here and wait for approval** | [references/delivery.md](references/delivery.md) |
-| 11 Final | MP4, quality report, voice-over script, voice mix | same |
+| 11 Final | MP4, quality report, voice-over script, voice mix; then its cover, upright film and posts, on a day in the library | same |
 
 Start with `TL new <folder> "Title"`; for a film in another shape than their others, `--picture 9:16`. Before step 2 run `TL habits` and hold the film to all of it (it includes [references/taste.md](references/taste.md)), and read [references/ledger.md](references/ledger.md) and `~/.throughline/ledger.md`: what earlier films already used.
 
@@ -107,6 +107,10 @@ The full order inside those steps, for when you lose track: study the craft, che
 ### Show early, stop once
 
 Send the one-sentence value, the core flow, the chosen world and the storyboard in the chat as soon as they exist, short and in the person's language, so they can object while it is cheap. Then keep going without waiting, unless they asked to approve the storyboard. The one real stop is the HTML preview: never render the final before someone has played the preview and said yes. A preview costs a minute to rebuild, a final costs the whole render.
+
+### Ready to post
+
+A film is finished when it can go out. `TL final` puts it into the library, where the person finds every film with its cover, its day and the words for each place they post to. Ask once, with the first hand-over, where they post and where the people are that they want to reach; then make the cover, the upright film and the posts, and set a day ("Cover, upright film, posts" in [references/delivery.md](references/delivery.md)). You prepare, they post.
 
 ### Every film is new
 
@@ -124,5 +128,6 @@ The method repeats; the film must not. `TL new` deliberately brings an empty dra
 - "It does not flow", "too static", "too much camera": go back to the handoff column of the storyboard, not to the easing. See "When it feels wrong" in [references/motion.md](references/motion.md).
 - They pointed at it in the preview (the message lists numbered changes): run `TL change`. It puts what they did by hand into the film and lists the rest with second, place and line of code. See "Changes from the preview" in [references/delivery.md](references/delivery.md).
 - A change to a few seconds: change only those, rebuild the preview, say which seconds changed.
+- Another day, other words, a place more or less, or "it is out": `TL library`, in the film's folder or with `--film "Name"`. "Make a film for Jan 5" is a new film, with that day in its `film.json`.
 - After the final exists: re-render only the changed frames (delete them from `work/seq`, run `TL render` again). A new voice or sound never needs a render.
 - They say what they like or dislike in general, not only here: `TL habits add "..."`, one sentence in their own words and language, with the reason if they gave one, so that the next film starts there. If it holds for one brand only: `TL brand add rules "..."`. If they want every film in another shape or voice: `TL habits picture 9:16`, `TL habits voice English`. If they never want one of the built-in rules: `TL habits off <rule>`. Say in a few words what you kept. A remark about this film alone is not a habit.

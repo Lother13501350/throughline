@@ -8,6 +8,7 @@
 - [The eleven steps](#the-eleven-steps)
 - [A folder for each brand](#a-folder-for-each-brand)
 - [Your habits](#your-habits)
+- [The library](#the-library)
 - [Commands](#commands)
 - [Configuration](#configuration)
 - [Third-party models](#third-party-models)
@@ -55,7 +56,7 @@ stops at `tools/package-lock.json`, which `setup` of 0.1.0 changed, put that fil
 To have every new version installed without being asked, open `/plugin` in the terminal, go to **Marketplaces**, choose
 `throughline` and turn on auto-update. Claude Code leaves it off for plugins that are not its own.
 
-Your own preferences, your brands and the list of your films live in `~/.throughline`, where no update touches them.
+Your own preferences, your brands, your library and the list of your films live in `~/.throughline`, where no update touches them.
 
 ### Without the plugin
 
@@ -78,8 +79,8 @@ node ~/.claude/skills/throughline/tools/tl.mjs selftest
 
 ### Removing it
 
-`/plugin uninstall throughline@throughline` takes the plugin away. Your brands, your habits and the list of your films
-stay in `~/.throughline`, with the Python environment; delete that folder if you do not want them either.
+`/plugin uninstall throughline@throughline` takes the plugin away. Your brands, your habits, your library and the list
+of your films stay in `~/.throughline`, with the Python environment; delete that folder if you do not want them either.
 
 ## The button and the panel
 
@@ -96,7 +97,8 @@ say what you want from the film ("30 seconds, for teachers").
 
 **Steps** in the row (a panel icon in the desktop app) opens a side panel with the latest still of your film and all
 eleven steps. Press it again to close the panel. Once the film is finished, the row and the panel show a still of the
-film itself. **Settings**, at the top of the panel, holds [your brands](#a-folder-for-each-brand) and
+film itself, and **Open library** brings you to its day and its words. **Library**, at the top of the panel, holds
+[every finished film](#the-library); **Settings** holds [your brands](#a-folder-for-each-brand) and
 [your habits](#your-habits).
 
 The button needs Claude Code 2.1.287 or later and shows in the terminal, the desktop app's Code tab and the VS Code
@@ -130,7 +132,7 @@ drag between before and after. You can also just say it in the prompt box.
 | 8. Sound | Effects made for each contact on screen, by size and material | |
 | 9. Review | Every frame checked by the tools; a creative, a motion and a technical review; ten checks on the logo ending | |
 | 10. Preview | One HTML file that plays offline | **approve** |
-| 11. Final | 1080p60 MP4, a quality report, a voice-over script, then the voice mix | listen |
+| 11. Final | 1080p60 MP4, a quality report, a voice-over script, then the voice mix; a cover, an upright version and the posts, on a day in [the library](#the-library) | listen, post |
 
 The agent shows you the idea and the storyboard as soon as they exist and carries on. It stops once, at the preview: a
 final costs a full render, a preview costs a minute.
@@ -205,6 +207,30 @@ goes into the same list. Without the panel, `tl habits` shows and changes everyt
 What you ask for in one film comes before your habits, and so do the rules of its brand. A change counts for new films; one
 that is under way keeps its shape.
 
+## The library
+
+Every finished film lands in the library by itself. **Open library** shows it as a page: in the desktop app beside the
+chat, elsewhere in your browser.
+
+<p><img src="library.webp" width="880" alt="The library as a page: the film that goes out next on its own colour, with its cover, its day and the places it goes to; below it the next films with their covers and days, and the days that are still free."></p>
+
+The film that goes out next stands on top. Press it and you have everything for posting it: the cover, the upright film,
+the wide one, and the words for each place, each with a **Copy** button. Press a file to find it in its folder. Tick a
+place when it is posted; once all are ticked, the film moves down to **Posted** and the next one comes up. **Change the day**
+moves a film, and a press on a free day asks Claude for a film for it. Throughline posts nothing itself and knows none of
+your passwords.
+
+After your first film, Claude asks where you post and where the people are that you want to reach. Say it once, for
+example "Instagram and X, mostly the US": every later film takes the places and the times over, and Claude tells you what
+hour it will be over there. For each film it then designs a cover, makes an upright version that shows the whole picture,
+and writes the posts. Say what should be different, and the changed text is marked on the page.
+
+On the day a film goes out, the row above the prompt box says so.
+
+Films from before there was a library, or made in another folder: tell Claude "put this film into my library", or run
+`tl library add` in the film's folder. Without the panel, `tl library` shows and changes everything, and `tl library open`
+opens the page. A film you take out of the library keeps its files.
+
 ## Commands
 
 Run them in a film's folder as `node <skill>/tools/tl.mjs <command>`. The agent does this for you; `tl` alone lists them.
@@ -222,6 +248,8 @@ Run them in a film's folder as `node <skill>/tools/tl.mjs <command>`. The agent 
 | `same`, `qc` | compare two renders; check the finished file |
 | `vo-find`, `vo-mix`, `vo-join` | find phrases in a recording, place and mix them, add them to the film |
 | `brand` | the folder of this project's brand: `find` (what a project or a website says about it), `new`, `read`, `set`, `add`, `confirm`, `drop`, `list`, `use`, `merge`, `hide`, `undo`; in a film, `brief` and `record` |
+| `cover`, `upright` | a cover of 1080 x 1920 from the film's `src/cover.html`; the finished film playing in that cover, with its sound |
+| `library` | every finished film: `add`, `day`, `place`, `people`, `posts`, `check`, `posted`, `colour`, `drop`, and `open` for the page |
 | `habits` | how you want every film: `add`, `set`, `drop`, `picture`, `voice`, and `off` or `on` for a rule of the built-in style |
 | `setup`, `doctor`, `selftest` | install, check, test |
 | `update` | is there a newer version, and what changed; `update --now` installs it |
@@ -234,6 +262,7 @@ src/page.html    the one page every tool opens
 src/kit.js       the drawing kit
 src/look.js      this film's world: colours, materials, objects
 src/film.js      draw(t): the film as a function of time
+src/cover.html   its cover, and the frame around the upright film
 audio/sound.py   the soundtrack, built in code
 docs/            what the brand allows, idea, storyboard, sources
 ```
@@ -246,6 +275,7 @@ docs/            what the brand allows, idea, storyboard, sources
 | [`references/ledger.md`](../references/ledger.md) | what the first films used. |
 | `~/.throughline/taste.md`, `ledger.md` | [your habits](#your-habits), which win over the style above, and your own films. Claude adds to them; edit them as you like. |
 | `~/.throughline/brands` | [a folder for each brand](#a-folder-for-each-brand); `brand.json` in it can be edited by hand |
+| `~/.throughline/library` | [the library](#the-library): days, places and words in `library.json`, and a copy of each cover. The films stay where they were made. |
 | `~/.throughline/local.json` | one computer's settings: `chrome`, `python`, and `final`, a command that replaces `tl final`, for example to render on another machine |
 | plugin option `language` | the button's language: `en` (the default) or `zh-Hant` |
 | `THROUGHLINE_HOME` | where the Python environment and models live, `~/.throughline` by default |

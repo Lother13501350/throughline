@@ -160,6 +160,17 @@ export const rule = (k: Rule, isOn: boolean): string => {
   return svg(w, 88, `<rect width="${w}" height="88" fill="#000"/><g${isOn ? '' : ' opacity=".28"'}>${inside}</g>`)
 }
 
+// ── the library ──
+// A film's cover with round corners. A still of a wide film lies on the film's colour; without a picture the colour is there alone.
+export const coverArt = (data: string | undefined, film: { colour: string; isStill: boolean }, w: number, h: number, r: number): string =>
+  svg(w, h, `<clipPath id="r${w}"><rect width="${w}" height="${h}" rx="${r}"/></clipPath><g clip-path="url(#r${w})"><rect width="${w}" height="${h}" fill="${isHex(film.colour) ? film.colour : LINE}"/>${data ? picture(data, 0, 0, w, h, `preserveAspectRatio="xMidYMid ${film.isStill ? 'meet' : 'slice'}"`) : ''}</g>`)
+// the part of it that fits beside the words above the prompt: below its headline
+export const coverStrip = (data: string | undefined, film: { colour: string; isStill: boolean }): string => {
+  const h = film.isStill ? 60 : 190, y = (60 - h) * 0.62
+  return svg(107, 60, `<rect width="107" height="60" fill="${isHex(film.colour) ? film.colour : LINE}"/>${data ? picture(data, 0, y, 107, h, 'preserveAspectRatio="xMidYMid slice"') : ''}`)
+}
+export const bigDate = (s: string, ink = '#8E8E93'): string => svg(168, 42, `<text x="-2" y="34" fill="${ink}" font-family="${LETTERS}" font-size="${Math.min(38, 168 / (wide(s) * 0.57)).toFixed(1)}" font-weight="700" letter-spacing="-1.3">${esc(s)}</text>`)
+
 // How many times as tall as wide a PNG is: 9/16 for a wide film. Its size stands in its first bytes.
 export const tallness = (png: string): number => {
   const bits = [...png.slice(20, 32)].map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'.indexOf(c).toString(2).padStart(6, '0')).join('')

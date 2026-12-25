@@ -30,7 +30,7 @@ Afterwards run the check for page differences in review.md.
 
 ### Output
 
-The master: the film's own size, 1920 x 1080 (16:9) unless `TL habits` or the person says otherwise, 60 fps, MP4 (H.264; H.265 only when asked), high bitrate, high-quality audio, no black bars, no watermark, no broken frames. `TL new` sets the size: 9:16 is 1080 x 1920, 4:5 is 1080 x 1350, 1:1 is 1080 x 1080. A film that is tall or square is composed for that frame from the storyboard on. A second ratio of the same film only when the person asks: then recompose each shot, move the components for the new frame, never crop away what matters, and keep the whole logo in frame. Change `w` and `h` in a copy of `film.json` and lay the shots out again for it.
+The master: the film's own size, 1920 x 1080 (16:9) unless `TL habits` or the person says otherwise, 60 fps, MP4 (H.264; H.265 only when asked), high bitrate, high-quality audio, no black bars, no watermark, no broken frames. `TL new` sets the size: 9:16 is 1080 x 1920, 4:5 is 1080 x 1350, 1:1 is 1080 x 1080. A film that is tall or square is composed for that frame from the storyboard on. A second ratio of the same film only when the person asks (the upright film below is another thing: it shows the wide film whole): then recompose each shot, move the components for the new frame, never crop away what matters, and keep the whole logo in frame. Change `w` and `h` in a copy of `film.json` and lay the shots out again for it.
 
 If this computer cannot produce the MP4, say so clearly, deliver the complete source, the animation and the render steps, and never claim a film was delivered when it was not.
 
@@ -38,9 +38,26 @@ If this computer cannot produce the MP4, say so clearly, deliver the complete so
 
 Offer the script with the final (sound.md). When the recording is in, deliver a second file with the voice; the picture stays identical.
 
+## Cover, upright film, posts
+
+`TL final` puts the finished film into the library. `TL library` lists every film with its day and what is posted; the person sees the same under **Library** in the side panel, and **Open library** there opens it as a page. Posting is theirs, and nothing here posts anything. Yours is to have everything ready, so that on the day they only copy and upload.
+
+As long as nobody has said where they post, `TL library` says so. Ask once, with the hand-over: where do you post, and where are the people you want to reach? With the answer:
+
+1. **Places.** `TL library place "IG Reels" 22:00`, one for each. `--picture wide` where films are shown wide, `--after 1` where it follows a day later, `--asks "Title, Description"` for what that place wants to have filled in. `TL library people America/New_York` for the people to reach. The time is the one on the person's own clock; choose it for the day of those people, and say in the chat what hour it is for them. Later films take all this over by themselves, so do not ask again. They post nowhere: `TL library place none`, and the rest of this section falls away.
+2. **Cover.** 1080 x 1920, designed in `src/cover.html`. It has one task: to stop a thumb among a hundred others. One strong picture of this film's world, in its colours, material and typeface, and a few words that make someone want to know, not the film's title. No template: a cover that would fit another film is wrong, like an idea that would. `TL cover [second]` makes it, with a picture of the film at that second in `#film`, and names the words that get lost. Look at it at full size, and again 120 px wide.
+3. **Upright film.** `TL upright` plays the finished film in that same place, with its sound, for the places that show films upright. The film stays whole; nothing is cut off at the sides. Look at the stills of three moments. A film that is upright itself needs none.
+4. **Posts.** For each place what it asks for, written into a JSON file and handed over with `TL library posts work/posts.json`: `{ "X": { "Post": "...", "First reply": "..." } }`. In the language of the people to reach, the way a person writes who made this and likes it: no slogan, no list of features. The first line decides whether anyone reads the second. Each place gets its own text, within its limits (X 280 characters, a YouTube title 100). The brand's rules and facts hold here as in the film.
+5. **Day.** `TL library day 2026-12-28`: the one they named, else the next free one, which `TL library` lists. When a film is ordered for a day, write `"day": "2027-01-05"` into `film.json` as soon as you begin; it then goes into the library with it.
+6. **What to look at first.** If something in the film may have changed by that day, a price, a date, a piece of news: `TL library check "Is it out yet?" --link https://...`. It stands above the posts.
+
+Then say in two lines what is there, when it goes out, and that the next film will use the same places.
+
+Afterwards: only the words that change go through `TL library posts` again, and the page marks them. After a new final or a voice, `TL upright` once more. When they say that it is out, `TL library posted "X"`, or `all`. A film finished before there was a library: `TL library add <its folder>`.
+
 ## Hand-over
 
-In the folder `delivery/`: the 1080p60 film, the 720p copy, the version with voice. The film folder holds the rest of the hand-over:
+In the folder `delivery/`: the 1080p60 film, the 720p copy, the version with voice, the cover and the upright film. The film folder holds the rest of the hand-over:
 
 1. the final film, ready to play;
 2. the storyboard (`docs/02_storyboard.md`): the full shot list with timing, camera, transitions and motion design;

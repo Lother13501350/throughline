@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Library</title><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,">
+<!-- The library as a page: the film that goes out next, the days after it, what is out already, and for each film its days, files and words.
+serve_library.mjs hands it out and tells it when something has changed. It holds nothing itself and loads nothing from the network. -->
+<style>
+@font-face{font-family:Archivo;src:url(library/archivo.woff2) format("woff2");font-weight:400 900;font-stretch:100% 125%;font-display:block}
+:root{color-scheme:dark;--page:#101010;--ink:#F3F3F1;--dim:#A5A5A0;--box:#1B1B1A;--hot:#FF4A1C;--ease:cubic-bezier(.2,.8,.2,1)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.6 Archivo,"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}img,svg,video{display:block}[hidden]{display:none!important}
+button{border:0;padding:0;background:none;color:inherit;font:inherit;cursor:pointer;text-align:left}
+:focus-visible{outline:3px solid #FF6A42;outline-offset:2px}
+.in{max-width:1180px;margin:auto;padding-inline:clamp(16px,5vw,44px)}
+.num{font-variant-numeric:tabular-nums}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid currentColor;font-size:15px;line-height:1;font-weight:700;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+.btn:disabled{opacity:.5;cursor:default;white-space:normal;line-height:1.25;padding-block:8px}
+.full{background:var(--k);color:var(--c);border-color:var(--k)}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.link{min-height:44px;font-size:15px;font-weight:700;text-decoration:underline;text-underline-offset:4px}
+
+#hero{position:relative;z-index:2;background:var(--was);color:var(--k)}
+#flood{position:absolute;inset:0;background:var(--c)}
+#hero .in{position:relative}
+#bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding-block:14px;min-height:72px}
+#bar h1{display:flex;align-items:center;gap:10px;font-size:18px;line-height:24px;font-weight:800}
+#bar .count{font-size:16px;font-weight:600;margin-left:auto}
+#top{display:grid;grid-template-columns:minmax(0,min(38%,330px)) minmax(0,1fr);gap:40px;align-items:center;padding:4px 0 40px}
+.wall #top{grid-template-columns:206px minmax(0,1fr);padding:0 0 36px}
+#cover{position:relative;width:100%;aspect-ratio:9/16;border-radius:18px;overflow:hidden;background:var(--c);box-shadow:0 18px 50px rgba(0,0,0,.27);transform-origin:0 0}
+.wall #cover{border-radius:14px}
+.pic{width:100%;height:100%;object-fit:cover}.still{object-fit:contain;background:var(--c)}
+#cover button.all{position:absolute;inset:0;width:100%}
+#play{position:absolute;left:16px;bottom:16px;width:60px;height:60px;border-radius:50%;box-shadow:0 6px 20px rgba(0,0,0,.3)}#play[aria-pressed=true]{opacity:.55}
+#cover video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}#cover video.whole{object-fit:contain}
+#facts{container-type:inline-size}
+.big{overflow:hidden;padding-bottom:.06em;margin-bottom:-.06em}
+#date{font-size:min(96px,21.5cqi);line-height:.95;font-weight:850;font-stretch:112%;letter-spacing:-.035em;white-space:nowrap}.wall #date{font-size:min(92px,21.5cqi)}
+.week{margin-top:8px;font-size:26px;line-height:1.25;font-weight:800}.wall .week{font-size:24px}
+.name{margin-top:12px;font-size:26px;line-height:1.25;font-weight:900;text-wrap:balance;overflow-wrap:anywhere}.wall .name{margin-top:8px}
+.slots{--line:1.5px solid color-mix(in srgb,currentColor 35%,transparent);margin-top:20px;border-top:var(--line)}
+.slots{display:grid;grid-template-columns:minmax(var(--when),max-content) minmax(0,1fr);column-gap:8px}.slots li{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center;padding:10px 0;border-bottom:var(--line)}.slots b{font-size:18px;white-space:nowrap}
+.wall .slots{margin-top:18px}.wall .slots li{gap:18px;padding:9px 0;font-size:17px;line-height:26px;font-weight:600}.wall .slots b{font-size:17px}
+.tick[aria-pressed=true]{background:var(--k);color:var(--c);border-color:var(--k)}
+.tick i{width:15px;height:15px;border:2px solid currentColor;border-radius:4px;margin-right:8px;display:grid;place-items:center}.tick[aria-pressed=true] i::after{content:"";width:7px;height:7px;background:currentColor}
+.gap{margin-top:16px}.files{margin-top:20px}.first{margin-top:18px;display:flex;flex-wrap:wrap;align-items:center;gap:16px}
+.hint{display:flex;align-items:center;gap:9px;font-size:16px;font-weight:700}.hint::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--hot);box-shadow:0 0 0 2px var(--k)}
+.pick{position:relative}.pick input{position:absolute;inset:0;opacity:0;pointer-events:none}
+
+#check{background:var(--hot);color:#160500;font-size:16px;line-height:24px;font-weight:600}#check .in{padding-block:13px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}
+#check b{font-weight:900}#check a{color:inherit;font-weight:800;text-underline-offset:3px;padding:10px 0;margin:-10px 0}
+h2{font-size:32px;line-height:38px;font-weight:900;letter-spacing:-.01em}
+#posts .in{padding-block:44px 52px}.cols{margin-top:22px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px;align-items:start}
+.post{border-top:3px solid var(--ink);padding-top:12px}.post header{display:flex;align-items:baseline;justify-content:space-between;gap:12px}.post h3{font-size:19px;line-height:25px;font-weight:800}.post header span{font-size:14px;color:var(--dim)}
+.f{margin-top:12px}.f>div{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;font-size:14px;font-weight:600;color:var(--dim)}.f em{font-style:normal;margin-left:10px;color:#FF7A54}.f .btn{font-size:14px;color:var(--ink)}
+.f p{margin-top:6px;padding:14px 16px;border-radius:12px;background:var(--box);font-size:16px;line-height:25px;white-space:pre-wrap;overflow-wrap:anywhere}
+.none{margin-top:14px;max-width:60ch;color:var(--dim)}.none+.btn{margin-top:14px}
+#wall.on{background:var(--box)}#wall .in{padding-block:34px 44px}
+.grid{margin-top:18px;display:grid;align-items:start;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:24px 16px}.out{grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:20px 12px}h2.later{margin-top:48px}
+.card{display:block;width:100%}.card .box{width:100%;aspect-ratio:9/16;border-radius:10px;overflow:hidden;background:var(--box);transition:translate .22s var(--ease)}.out .box{border-radius:8px}.card:hover .box{translate:0 -6px}
+.card b{margin-top:9px;display:flex;align-items:center;justify-content:space-between;font-size:15px;line-height:20px;font-weight:800}.card span{display:block;font-size:14px;line-height:19px;color:var(--dim);overflow-wrap:anywhere}.out b{margin-top:8px;font-size:14px;line-height:19px}.out span{font-size:13px;line-height:17px}
+.card .todo{color:#FF7A54}.dot{width:9px;height:9px;border-radius:50%;background:var(--hot)}.free .box{display:grid;place-items:center;background:none;border:1.5px dashed #6A6A66}
+#says{position:fixed;left:50%;bottom:24px;translate:-50% 0;z-index:9;padding:12px 18px;border-radius:12px;background:var(--ink);color:#101010;font-size:15px;line-height:20px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .18s}#says.on{opacity:1}
+body.says #top{grid-template-columns:minmax(0,1fr);padding:18px 0 48px}.says #date{white-space:normal;font-size:clamp(40px,9cqi,80px);line-height:1;text-wrap:balance}.says .week{margin-top:16px;max-width:34ch;font-size:22px;overflow-wrap:anywhere}
+@media(max-width:900px){.wall #top{gap:40px}}
+@media(max-width:700px){#top{gap:24px}.slots li,.wall .slots li{grid-template-columns:minmax(0,1fr);gap:8px}.wall .slots li{gap:0}}
+@media(max-width:560px){.cols{grid-template-columns:minmax(0,1fr)}#top,.wall #top{grid-template-columns:minmax(0,42%) minmax(0,1fr);gap:16px;align-items:start}.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 12px}.week,.wall .week,.name,.wall .name{font-size:20px}#play{left:10px;bottom:10px;width:48px;height:48px}#play svg{width:48px;height:48px}#bar .btn{padding:0 12px}#bar{gap:8px}.film #bar:has(.btn) .count{visibility:hidden;flex:1;width:0;height:24px;overflow:hidden}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style></head><body>
+<div id="hero"><div id="flood"></div><div class="in"><div id="bar"></div><div id="top"><div id="cover"></div><div id="facts"></div></div></div></div>
+<div id="check"></div><section id="posts"></section><section id="wall"></section><div id="says" role="status"></div>
+<script>
+/*SETUP*/
+const isZh = LANG === 'zh-Hant' || (LANG === 'auto' && /^zh/i.test(navigator.language));
+const L = isZh ? {
+  library: '作品庫', count: (a, b) => `已發 ${a} / ${b} 部`, prev: '上一部', next: '下一部', all: '所有影片', post: '發這部', open: '打開這部', look: '發之前先看一件事', coming: '接下來', room: '留給下一部', posted: '已發布', free: '空著', days: (n) => `空 ${n} 天`, pick: '挑一天', move: '換一天', keep: '不換了', noDay: '還沒定哪天', today: '今天', another: '選別天', ago: (n) => `，過了 ${n} 天`,
+  when: '哪天？', upright: '直式影片', wide: '橫式影片', square: '方形影片', cover: '封面', shown: SYSTEM === 'mac' ? '已在 Finder 顯示' : '已打開資料夾', gone: '檔案不在了', check: '發之前先看', news: '看新聞', posts: '貼文', copy: '複製', copied: '複製好了', changed: '改過了', play: '播放影片', stop: '停止', make: (d) => `做一部 ${d} 要發的影片。`,
+  noWords: '還沒有文字。', noPlace: '還沒決定要發到哪裡。說一次就好，之後的影片都會照著來。', write: '請 Claude 寫', tell: '告訴 Claude', askWrite: (n) => `幫「${n}」寫要發的貼文。`, askPlace: (n) => `我想決定影片要發到哪些地方，再幫「${n}」寫貼文。`, inChat: '已放到對話裡', paste: '複製好了，貼到對話裡就可以', empty: '還沒有影片', land: '影片做好就會自己進來，封面、日期和貼文都在這裡。', first: '做第一部', askFirst: '幫這個專案做一部影片。', bad: '讀不到作品庫', lost: '這一頁已經和 Claude Code 斷線，請重新打開作品庫。',
+  md: (m, d) => `${m}月${d}日`, wd: ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'], short: (s) => '週' + s.slice(2), at: (d, t) => `${d} ${t}`, day: (d, w) => `${d}（${w}）`, list: '、', film: { upright: '直式影片', wide: '橫式影片' }, label: { Post: '貼文', 'First reply': '第一則回覆', 'First comment': '第一則留言', Title: '標題', Description: '說明', Caption: '文案' },
+} : {
+  library: 'Library', count: (a, b) => `${a} of ${b} posted`, prev: 'Previous', next: 'Next', all: 'All films', post: 'Post this one', open: 'Open this one', look: '1 thing to look at first', coming: 'Coming up', room: 'Room for the next one', posted: 'Posted', free: 'Free', days: (n) => `${n} free days`, pick: 'Pick a day', move: 'Change the day', keep: 'Keep this day', noDay: 'No day yet', today: 'Today', another: 'Another day', ago: (n) => (n === 1 ? ', yesterday' : `, ${n} days ago`),
+  when: 'When?', upright: 'Upright film', wide: 'Wide film', square: 'Square film', cover: 'Cover', shown: SYSTEM === 'mac' ? 'Shown in Finder' : 'Shown in its folder', gone: 'Not there any more', check: 'Look before you post', news: 'Open the news', posts: 'Posts', copy: 'Copy', copied: 'Copied', changed: 'Changed', play: 'Play the film', stop: 'Stop', make: (d) => `Make a film for ${d}.`,
+  noWords: 'No words yet.', noPlace: 'Nobody has said yet where this one is posted. Say it once, and every film after it knows.', write: 'Ask Claude to write it', tell: 'Tell Claude', askWrite: (n) => `Write the posts for "${n}".`, askPlace: (n) => `Let's settle where I post my films, then write the posts for "${n}".`, inChat: 'It’s in the chat now', paste: 'Copied. Paste it to Claude', empty: 'No films yet', land: 'Every finished film lands here by itself, with its cover, its day and its words.', first: 'Make the first one', askFirst: 'Make a film of this project.', bad: 'The library cannot be read', lost: 'This page has lost Claude Code. Open the library again.',
+  md: (m, d) => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1] + ' ' + d, wd: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], short: (s) => s.slice(0, 3), at: (d, t) => `${d}, ${t}`, day: (d, w) => `${d}, ${w}`, list: ', ', film: { upright: 'upright film', wide: 'wide film' }, label: {},
+};
+document.documentElement.lang = isZh ? 'zh-Hant' : 'en'; document.title = L.library; document.body.style.setProperty('--when', isZh ? '140px' : '120px');
+const $ = (id) => document.getElementById(id), at = location.pathname, esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`), calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+// ── days ──
+const day0 = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-'); };
+const add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }, md = (d) => L.md(...d.split('-').slice(1).map(Number)), wd = (d) => L.wd[new Date(d + 'T00:00:00Z').getUTCDay()], between = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+const label = (s) => L.label[s] ?? s;
+// ── what is shown ──
+let D = { films: [], places: [], next: null }, S = { view: 'wall', cur: null, was: '', moving: false, said: '', shown: '', playing: false }, from = null, dir = 0, isFirst = true;
+const left = (f) => f.posts.filter((p) => !p.done).length, isOut = (f) => f.posts.length > 0 && !left(f), film = (id) => D.films.find((f) => f.id === id), isOne = () => D.films.length === 1;
+const nextUp = () => film(D.next) ?? D.films.find((f) => !f.day && !isOut(f)) ?? D.films.at(-1), on = () => (S.view === 'film' && film(S.cur)) || nextUp();
+const url = (f, k) => `${at}/file/${encodeURIComponent(f.id)}/${k}?${f.coverAt}`, pic = (f, alt = '') => `<img class="pic${f.isStill ? ' still' : ''}" style="--c:${f.colour}" src="${url(f, 'picture')}" alt="${esc(alt)}" ${alt ? '' : 'loading="lazy"'}>`;
+const slots = (f) => { const by = new Map(); if (f.day) for (const p of f.posts) { const k = `${add(f.day, p.after)} ${p.time}`; by.set(k, [...(by.get(k) ?? []), p]); } return [...by].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, P]) => [...k.split(' '), P]); };
+const icon = (d, s, w) => `<svg width="${s}" height="${s}" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const MARK = '<svg width="20" height="20" viewBox="120 120 1010 1010" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="106" stroke-linecap="square"><path d="M174 476V174H476M774 174H1076V476M1076 774V1076H774M476 1076H174V774"/></g><circle cx="625" cy="625" r="156" fill="currentColor"/></svg>';
+// data-do says what a press does, data-a with what; data-key finds the button again after it was drawn anew
+const act = (what, a, key = '') => `data-do="${what}" data-a="${esc(JSON.stringify(a ?? null))}" data-key="${esc(what + key + JSON.stringify(a ?? ''))}"`;
+
+const bar = (isFilm) => { const n = D.films.filter(isOut).length, back = isFilm && !isOne();
+  return `${back ? `<button class="btn" ${act('wall')}><span style="margin:0 6px 0 -4px">${icon('M11 4L6 9l5 5', 16, 2)}</span>${L.all}</button>` : `<h1>${MARK}${L.library}</h1>`}${D.films.length ? `<span class="count num">${L.count(n, D.films.length)}</span>` : ''}${back ? `<button class="btn" ${act('step', -1)}>${L.prev}</button><button class="btn" ${act('step', 1)}>${L.next}</button>` : ''}`; };
+const date = (f) => { const late = f.day && !isOut(f) ? between(f.day, day0()) : 0; return `<div class="big"><div id="date" class="num">${f.day ? md(f.day) : L.when}</div></div><p class="week">${f.day ? wd(f.day) + (late > 0 ? L.ago(late) : '') : L.noDay}</p><p class="name">${esc(f.name)}</p>`; };
+function facts(f, isFilm) {
+  const S_ = slots(f);
+  if (!isFilm) return `${date(f)}${S_.length ? `<ul class="slots">${S_.map(([d, t, P]) => `<li><b class="num">${L.at(md(d), t)}</b><span>${esc(P.map((p) => p.name).join(L.list))}</span></li>`).join('')}</ul>` : ''}<div class="first"><button class="btn full" ${act('open', f.id)}>${isOut(f) ? L.open : L.post}</button>${f.check && !isOut(f) ? `<span class="hint">${L.look}</span>` : ''}</div>`;
+  const used = new Set(D.films.map((g) => g.day)), free = []; for (let d = day0(); free.length < 4; d = add(d, 1)) if (!used.has(d)) free.push(d);
+  const files = [['upright', L.upright], ['wide', f.isSquare ? L.square : L.wide], ['cover', L.cover]].filter(([k]) => f.files[k] !== null);
+  return `${date(f)}${S_.length ? `<ul class="slots">${S_.map(([d, t, P]) => `<li><b class="num">${L.at(md(d), t)}</b><div class="row">${P.map((p) => `<button class="btn tick" aria-pressed="${p.done}" ${act('done', p.name)}><i></i>${esc(p.name)}</button>`).join('')}</div></li>`).join('')}</ul>` : ''}
+${S.moving || !f.day ? `<div class="row gap" role="group" aria-label="${L.pick}">${free.map((d) => `<button class="btn" ${act('day', d)}>${d === day0() ? L.today : L.day(md(d), L.short(wd(d)))}</button>`).join('')}<label class="btn pick" tabindex="0" ${act('another')}>${L.another}<input type="date" tabindex="-1" aria-hidden="true" value="${f.day ?? day0()}"></label>${f.day ? `<button class="btn" ${act('day', null)}>${L.noDay}</button>` : ''}</div>` : ''}
+<div class="row files">${files.map(([k, name], i) => `<button class="btn${i ? '' : ' full'}" ${f.files[k] ? act('show', k) : 'disabled'}>${f.files[k] ? (S.shown === k ? L.shown : name) : `${name}: ${L.gone}`}</button>`).join('')}</div>${f.day ? `<button class="link" style="margin-top:8px" ${act('move')}>${S.moving ? L.keep : L.move}</button>` : ''}`;
+}
+function posts(f) {
+  if (!f.posts.length) return `<h2>${L.posts}</h2><p class="none">${L.noPlace}</p><button class="btn" ${act('ask', L.askPlace(f.name))}>${L.tell}</button>`;
+  return `<h2>${L.posts}</h2><div class="cols">${f.posts.map((p) => { const F = p.fields.filter((x) => x.text); return `<article class="post"><header><h3>${esc(p.name)}</h3><span class="num">${f.day ? L.at(md(add(f.day, p.after)), p.time) + L.list : ''}${L.film[f.files[p.picture] === null ? (p.picture === 'wide' ? 'upright' : 'wide') : p.picture]}</span></header>${F.length ? F.map((x) => `<div class="f"><div><span>${esc(label(x.label))}${x.isNew ? `<em>${L.changed}</em>` : ''}</span><button class="btn" aria-label="${L.copy}: ${esc(p.name)}, ${esc(label(x.label))}" ${act('copy', [p.name, x.label])}>${S.said === p.name + '\n' + x.label ? L.copied : L.copy}</button></div><p>${esc(x.text)}</p></div>`).join('') : `<p class="none">${L.noWords}</p><button class="btn" ${act('ask', L.askWrite(f.name), p.name)}>${L.write}</button>`}</article>`; }).join('')}</div>`;
+}
+const card = (f, isPosted) => `<button class="card" ${act('open', f.id)}><div class="box">${pic(f)}</div><b class="num${f.day || isPosted ? '' : ' todo'}">${isPosted ? (f.day ? md(f.day) : L.posted) : f.day ? L.at(md(f.day), slots(f)[0]?.[1] ?? '').replace(/[,\s]+$/, '') : L.pick}${f.check && f.day && !isPosted ? '<i class="dot"></i>' : ''}</b><span>${esc(f.name)}</span></button>`;
+const gap = (d, n = 1) => `<button class="card free" aria-label="${esc(L.make(md(d)))}" ${act('ask', L.make(md(d)))}><div class="box">${icon('M9 3v12M3 9h12', 26, 1.4)}</div><b class="num">${md(d)}${n > 1 ? ` – ${md(add(d, n - 1))}` : ''}</b><span>${n > 1 ? L.days(n) : L.free}</span></button>`;
+function wall(f) {
+  const today = day0(), used = new Set(D.films.map((g) => g.day)), wait = D.films.filter((g) => !isOut(g) && g !== f), dated = wait.filter((g) => g.day), out = [], end = dated.at(-1)?.day;
+  if (!isOne() && dated.length) { out.push(...dated.filter((g) => g.day < today).map((g) => card(g)));
+    for (let d = today; d <= end; d = add(d, 1)) { const here = dated.filter((g) => g.day === d); if (here.length) out.push(...here.map((g) => card(g))); else if (!used.has(d)) { let n = 1; while (!used.has(add(d, n)) && add(d, n) < end) n++; /* a long empty stretch is one place, not a wall of them */ if (n > 4) { out.push(gap(d, n)); d = add(d, n - 1); } else out.push(gap(d)); } } }
+  out.push(...wait.filter((g) => !g.day).map((g) => card(g))); const isRoom = !out.length; if (isRoom) for (let d = add(f?.day && f.day > today ? f.day : today, 1); out.length < 5; d = add(d, 1)) if (!used.has(d)) out.push(gap(d));
+  const done = isOne() ? [] : D.films.filter(isOut).reverse(); return `<h2>${isRoom ? L.room : L.coming}</h2><div class="grid">${out.join('')}</div>${done.length ? `<h2 class="later">${L.posted}</h2><div class="grid out">${done.map((g) => card(g, true)).join('')}</div>` : ''}`;
+}
+
+// ── drawing: each part only when it has changed, so that a film goes on playing while something is ticked off ──
+const drawn = {}; function put(id, html) { if (drawn[id] === html) return; const el = $(id), a = document.activeElement, key = el.contains(a) ? a.dataset.key : null; drawn[id] = html; el.innerHTML = html; if (key) [...el.querySelectorAll('[data-key]')].find((x) => x.dataset.key === key)?.focus({ preventScroll: true }); }
+const PLAY = 'M24 18.5v23L43 30z', PAUSE = 'M21 19h6v22h-6zM33 19h6v22h-6z';
+function draw() {
+  const f = on(), isFilm = !!f && (S.view === 'film' || isOne()), root = document.body; root.className = D.error || !f ? 'says' : isFilm ? 'film' : 'wall';
+  if (D.error || !f) { for (const [k, v] of [['--c', '#FF4A1C'], ['--k', '#160500'], ['--was', '#FF4A1C']]) root.style.setProperty(k, v); put('bar', bar(false)); $('cover').hidden = true; put('facts', `<div class="big"><div id="date">${D.error ? L.bad : L.empty}</div></div><p class="week">${D.error ? esc(D.error) : L.land}</p>${D.error ? '' : `<div class="first"><button class="btn full" ${act('ask', L.askFirst)}>${L.first}</button></div>`}`); put('check', ''); put('posts', ''); put('wall', D.error ? '' : `<div class="in">${wall(null)}</div>`); return; }
+  $('cover').hidden = false; root.style.setProperty('--c', f.colour); root.style.setProperty('--k', f.ink); root.style.setProperty('--was', S.was || f.colour); const k = f.files.upright ? 'upright' : f.files.wide ? 'wide' : null;
+  put('bar', bar(isFilm)); put('cover', pic(f, f.alt || f.name) + (isFilm ? (k ? `<button id="play" aria-label="${L.play}" aria-pressed="false" ${act('play', k)}><svg width="60" height="60" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="30" fill="#fff"/><path d="${PLAY}" fill="#0C0C0E"/></svg></button>` : '') : `<button class="all" aria-label="${esc(f.name)}" ${act('open', f.id)}></button>`));
+  put('facts', facts(f, isFilm)); put('check', isFilm && f.check && !isOut(f) ? `<div class="in"><b>${L.check}</b><span>${esc(f.check.text)}</span>${f.check.link ? `<a href="${esc(f.check.link)}" target="_blank" rel="noopener noreferrer">${L.news}</a>` : ''}</div>` : ''); put('posts', isFilm ? `<div class="in">${posts(f)}</div>` : ''); put('wall', !isFilm || isOne() ? `<div class="in">${wall(f)}</div>` : ''); $('wall').className = isFilm ? 'on' : '';
+}
+// The cover grows out of the card that was pressed, or comes in from the side, and its colour floods the top of the page.
+function turn(was) {
+  const f = on(), d = $('date'), cover = $('cover'); scrollTo(0, 0); if (calm()) return; const ease = 'cubic-bezier(.2,.8,.2,1)'; d?.animate([{ transform: 'translateY(105%)' }, { transform: 'none' }], { duration: 460, easing: ease }); if (S.view !== 'film' || !f || !was) return;
+  const to = cover.getBoundingClientRect(), b = $('flood').getBoundingClientRect(), a = from, x = a ? a.left + a.width / 2 - b.left : dir > 0 ? b.width : 0, y = a ? a.top + a.height / 2 - b.top : b.height / 2, r = Math.max(Math.hypot(b.width, b.height) * 1.1, y + b.height);
+  $('flood').animate([{ clipPath: `circle(0px at ${x}px ${y}px)` }, { clipPath: `circle(${r}px at ${x}px ${y}px)` }], { duration: 620, easing: 'cubic-bezier(.4,0,.2,1)' });
+  cover.animate([{ transform: a ? `translate(${a.left - to.left}px,${a.top - to.top}px) scale(${a.width / to.width})` : `translateX(${dir * 110}px) rotate(${dir * 4}deg)` }, { transform: 'none' }], { duration: a ? 560 : 420, easing: ease }); from = null;
+}
+// the address says which film is open, so that back and forward work and the panel can open one
+function go() {
+  const id = decodeURIComponent(location.hash.slice(1)), f = film(id), was = on()?.colour, before = S.view + S.cur; stopFilm(); S = { ...S, view: f ? 'film' : 'wall', cur: f ? id : null, was, moving: false, said: '', shown: '' }; draw(); if (!isFirst && before !== S.view + S.cur) turn(was); isFirst = false; }
+addEventListener('hashchange', go);
+
+// ── talking to the server ──
+let timer; const says = (t) => { $('says').textContent = t; $('says').classList.add('on'); clearTimeout(says.t); says.t = setTimeout(() => $('says').classList.remove('on'), 2200); }, soon = (fn) => { clearTimeout(timer); timer = setTimeout(fn, 1600); };
+const copy = async (t) => { if (await navigator.clipboard.writeText(t).then(() => true, () => false)) return true; const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;opacity:0'; document.body.append(a); a.select(); const ok = document.execCommand('copy'); a.remove(); return ok; };
+let last = 0; async function ask(body) { const n = ++last; let r; try { r = await fetch(at, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : undefined).then((x) => (body ? x.json() : null)); } catch { says(L.lost); return null; } if (n === last && r) take(r); return r; }
+function take(d) { const e = body(d); if (e === body(D)) return; const f = film(S.cur); D = d; if (S.view === 'film' && f && !film(S.cur)) { location.hash = ''; return; } draw(); } const body = (d) => JSON.stringify({ ...d, rev: 0, error: d.films.length ? 0 : d.error });
+async function load() { const n = ++last; try { const d = await (await fetch(at + '/data')).json(); if (n === last) { if (isFirst) { D = d; go(); } else take(d); } } catch { says(L.lost); } }
+new EventSource(at + '/live').onmessage = load; document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+
+// ── the film ──
+function stopFilm() { const v = $('cover').querySelector('video'); if (v) { v.pause(); v.removeAttribute('src'); v.load(); v.remove(); } const b = $('play'); if (b) { b.setAttribute('aria-pressed', 'false'); b.setAttribute('aria-label', L.play); b.querySelector('path').setAttribute('d', PLAY); } }
+function playFilm(k) { const f = on(), b = $('play'), old = $('cover').querySelector('video'); if (old) return stopFilm(); const v = document.createElement('video'); v.playsInline = true; v.src = `${at}/file/${encodeURIComponent(f.id)}/${k}?${f.coverAt}`; if (k !== 'upright') v.className = 'whole'; v.onended = stopFilm; v.onerror = () => { stopFilm(); says(L.gone); }; $('cover').insertBefore(v, b); v.play().catch(() => {}); b.setAttribute('aria-pressed', 'true'); b.setAttribute('aria-label', L.stop); b.querySelector('path').setAttribute('d', PAUSE); }
+
+const open_ = (id) => { if (S.cur === id) return go(); location.hash = encodeURIComponent(id); };
+const DO = {
+  open(id, el) { const i = (el.closest('.card') ?? $('cover')).querySelector('img'); from = i ? i.getBoundingClientRect() : null; dir = 0; open_(id); }, wall() { location.hash = ''; }, step(n) { const A = D.films, i = A.findIndex((f) => f.id === S.cur); from = null; dir = n; open_(A[(i + n + A.length) % A.length].id); },
+  done(place) { const f = on(), p = f.posts.find((x) => x.name === place); p.done = !p.done; draw(); return ask({ do: 'done', id: f.id, place, isDone: p.done }); }, move() { S.moving = !S.moving; draw(); },
+  async day(d) { const f = on(), was = f.day; S.moving = false; const r = await ask({ do: 'day', id: f.id, day: d }); draw(); if (r && was !== d) turn(null); }, another(_, el) { const i = el.querySelector('input'); try { i.showPicker(); } catch { i.focus(); } },
+  async show(k) { const r = await ask({ do: 'show', id: on().id, file: k }); if (r?.error) return says(L.gone); S.shown = k; draw(); soon(() => { S.shown = ''; draw(); }); }, play: playFilm,
+  async copy([place, name]) { const f = on(), x = f.posts.find((p) => p.name === place)?.fields.find((y) => y.label === name); if (!x || !(await copy(x.text))) return; S.said = place + '\n' + name; draw(); soon(() => { S.said = ''; draw(); }); if (x.isNew) await ask({ do: 'seen', id: f.id, place, label: name }); },
+  async ask(text) { if (IS_BESIDE) { const r = await ask({ do: 'ask', text }); if (r && !r.error) return says(L.inChat); } if (await copy(text)) says(L.paste); },
+};
+document.addEventListener('click', (e) => { const el = e.target.closest('[data-do]'); if (el && e.target.type !== 'date') DO[el.dataset.do](JSON.parse(el.dataset.a), el); });
+document.addEventListener('keydown', (e) => { if (e.target.matches?.('label[data-do]') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.target.click(); } else if (S.view === 'film' && !isOne() && !e.target.closest?.('input')) { if (e.key === 'ArrowLeft') DO.step(-1); if (e.key === 'ArrowRight') DO.step(1); if (e.key === 'Escape') DO.wall(); } });
+document.addEventListener('change', (e) => { if (e.target.type === 'date' && e.target.value) DO.day(e.target.value); });
+load();
+</script></body></html>

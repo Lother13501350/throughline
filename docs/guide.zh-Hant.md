@@ -8,6 +8,7 @@
 - [十一個步驟](#十一個步驟)
 - [一個品牌一個資料夾](#一個品牌一個資料夾)
 - [你的習慣](#你的習慣)
+- [作品庫](#作品庫)
 - [指令](#指令)
 - [設定](#設定)
 - [第三方模型](#第三方模型)
@@ -47,7 +48,7 @@ claude plugin update throughline@throughline
 
 想讓新版自動裝好、不用每次問，在終端機打開 `/plugin`，到 **Marketplaces** 選 `throughline`，打開自動更新。非官方的外掛，Claude Code 預設是關閉的。
 
-你自己的偏好、品牌資料和做過的片都記在 `~/.throughline`，更新不會動到。
+你自己的偏好、品牌資料、作品庫和做過的片都記在 `~/.throughline`，更新不會動到。
 
 ### 不用外掛
 
@@ -68,7 +69,7 @@ node ~/.claude/skills/throughline/tools/tl.mjs selftest
 
 ### 移除
 
-`/plugin uninstall throughline@throughline` 會移除外掛。你的品牌、習慣和做過的片，還有 Python 環境，都會留在 `~/.throughline`；不想留的話，再把那個資料夾刪掉。
+`/plugin uninstall throughline@throughline` 會移除外掛。你的品牌、習慣、作品庫和做過的片，還有 Python 環境，都會留在 `~/.throughline`；不想留的話，再把那個資料夾刪掉。
 
 ## 按鈕和面板
 
@@ -78,7 +79,7 @@ node ~/.claude/skills/throughline/tools/tl.mjs selftest
 
 在桌面 App 的全新空白對話裡，影片會從你的第一句話開始做：先按 **製作**，再隨便傳一句，或直接說你想要什麼樣的影片（例如「30 秒，給老師看的」）。
 
-那一排的 **步驟**（桌面 App 裡是面板圖示）會打開側邊面板，顯示影片最新的一格畫面和全部十一個步驟，再按一次就關閉。影片完成後，那一排和面板會改放影片裡的一格畫面。面板上方的 **設定** 放的是[你的品牌](#一個品牌一個資料夾)和[你的習慣](#你的習慣)。
+那一排的 **步驟**（桌面 App 裡是面板圖示）會打開側邊面板，顯示影片最新的一格畫面和全部十一個步驟，再按一次就關閉。影片完成後，那一排和面板會改放影片裡的一格畫面，按 **打開作品庫** 就能看到它哪天要發、要發的文字。面板上方的 **作品庫** 放的是[每一部做好的影片](#作品庫)，**設定** 放的是[你的品牌](#一個品牌一個資料夾)和[你的習慣](#你的習慣)。
 
 按鈕需要 Claude Code 2.1.287 以上，在終端機、桌面 App 的 Code 分頁和 VS Code 擴充功能都看得到。要讓按鈕顯示中文，在面板設定的 **習慣**（英文是 **Settings** 的 **Habits**）裡選中文，或把外掛的 `language` 選項設成 `zh-Hant`。
 
@@ -104,7 +105,7 @@ node ~/.claude/skills/throughline/tools/tl.mjs selftest
 | 8. 音效 | 畫面上每個接觸都有自己的聲音，依大小和材質設計 | |
 | 9. 檢查 | 工具逐格檢查；創意、動態、技術三輪審查；片尾標誌十項檢查 | |
 | 10. 預覽 | 一個能離線播放的 HTML 檔 | **同意** |
-| 11. 正式版 | 1080p60 MP4、品質報告、旁白稿，再混入旁白 | 聽一遍 |
+| 11. 正式版 | 1080p60 MP4、品質報告、旁白稿，再混入旁白；封面、直式影片和貼文，連同日期放進[作品庫](#作品庫) | 聽一遍、發布 |
 
 比喻和分鏡一完成就會給你看，但不會停下來等。只在預覽停一次：正式版要整部重算，預覽只要一分鐘。
 
@@ -153,6 +154,20 @@ node ~/.claude/skills/throughline/tools/tl.mjs selftest
 
 某部片裡特別交代的事最優先，再來是那個品牌的規則，然後才是習慣。改了之後從新的片開始算，正在做的片維持原本的比例。
 
+## 作品庫
+
+影片做好，就會自己進到作品庫。按 **打開作品庫** 會看到完整的一頁：桌面 App 裡開在對話旁邊，其他地方開在瀏覽器。
+
+<p><img src="library.zh-Hant.webp" width="880" alt="作品庫的整頁：下一部要發的影片用自己的顏色鋪滿，有封面、日期和要發的地方；下面是接下來的影片，各有封面和日期，還有空著的日子。"></p>
+
+下一部要發的影片排在最上面。按進去，發布需要的東西都在那裡：封面、直式影片、橫式影片，還有每個地方要貼的文字，每段旁邊都有 **複製**。按檔案就會在資料夾裡找到它。發完一個地方就打勾，全部勾完，影片會移到下面的 **已發布**，換下一部上來。**換一天** 可以改日期，按空著的那天就會請 Claude 做一部那天要發的影片。Throughline 不會自己去發文，也不知道你的任何密碼。
+
+第一部片做好後，Claude 會問你平常發在哪裡、想給哪裡的人看。說一次就好，例如「Instagram 和 X，主要給美國人看」：之後每部片都會照著同樣的地方和時間，Claude 也會告訴你那時候當地是幾點。接著它會替每部片設計封面、做一支畫面完整的直式影片，再寫好貼文。想改哪裡直接說，改過的文字在頁面上會標出來。
+
+到了要發的那天，輸入框上方那一排會提醒你。
+
+更早做的影片，或在別的資料夾做的影片：跟 Claude 說「把這部片放進作品庫」，或在影片資料夾裡執行 `tl library add`。沒有面板時，用 `tl library` 一樣能看、能改，`tl library open` 會打開那一頁。從作品庫拿掉的影片，檔案都還在。
+
 ## 指令
 
 在影片資料夾裡執行 `node <技能>/tools/tl.mjs <指令>`。代理人會自己執行；只打 `tl` 會列出全部指令。
@@ -170,6 +185,8 @@ node ~/.claude/skills/throughline/tools/tl.mjs selftest
 | `same`、`qc` | 比較兩次算圖；檢查成品檔案 |
 | `vo-find`、`vo-mix`、`vo-join` | 找出錄音裡的句子、擺放混音、加到影片上 |
 | `brand` | 這個專案的品牌資料夾：`find`（看專案或網站寫了哪些品牌資料）、`new`、`read`、`set`、`add`、`confirm`、`drop`、`list`、`use`、`merge`、`hide`、`undo`；在影片資料夾裡還有 `brief` 和 `record` |
+| `cover`、`upright` | 用影片的 `src/cover.html` 做 1080 x 1920 的封面；把做好的影片放進那張封面裡播，聲音照舊 |
+| `library` | 每一部做好的影片：`add`、`day`、`place`、`people`、`posts`、`check`、`posted`、`colour`、`drop`，以及打開整頁的 `open` |
 | `habits` | 你每部片都想要的做法：`add`、`set`、`drop`、`picture`、`voice`，以及開關內建風格的 `on`、`off` |
 | `setup`、`doctor`、`selftest` | 安裝、檢查、測試 |
 | `update` | 有沒有新版、改了什麼；`update --now` 才會安裝 |
@@ -182,6 +199,7 @@ node ~/.claude/skills/throughline/tools/tl.mjs selftest
 | [`references/ledger.md`](../references/ledger.md) | 最早幾部片用過什麼。 |
 | `~/.throughline/taste.md`、`ledger.md` | [你的習慣](#你的習慣)（和上面不同時以你的為準）和你做過的片。Claude 會往裡面加，你也可以自己改。 |
 | `~/.throughline/brands` | [每個品牌一個資料夾](#一個品牌一個資料夾)；裡面的 `brand.json` 可以自己改 |
+| `~/.throughline/library` | [作品庫](#作品庫)：日期、地方和文字在 `library.json`，另外存一份封面。影片留在原本的資料夾。 |
 | `~/.throughline/local.json` | 單台電腦的設定：`chrome`、`python`，以及取代 `tl final` 的 `final` 指令，例如改到別台機器算圖 |
 | 外掛選項 `language` | 按鈕的語言：`en`（預設）或 `zh-Hant` |
 | `THROUGHLINE_HOME` | Python 環境和模型的位置，預設 `~/.throughline` |
