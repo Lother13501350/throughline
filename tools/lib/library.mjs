@@ -4,7 +4,7 @@
 //   <id>/cover.jpg     a film's cover, kept here so that it outlives the film's own folder
 // The films themselves stay where they were made; the library only knows the way to them.
 import crypto from 'node:crypto'; import fs from 'node:fs'; import path from 'node:path'; import { spawnSync } from 'node:child_process';
-import { HOME, TOOLS, run } from './core.mjs'; import { chroma, contrast } from './colour.mjs'; import { filmId, hex, today, where } from './brand.mjs'; import { fold, locked, readText, same, stop, store, text } from './files.mjs';
+import { HOME, TOOLS, run } from './core.mjs'; import { chroma, contrast } from './colour.mjs'; import { filmId, hex, today, where } from './brand.mjs'; import { fold, locked, patient, readText, same, stop, store, text } from './files.mjs';
 
 export const LIBRARY = process.env.THROUGHLINE_LIBRARY || path.join(HOME, 'library'), FILE = path.join(LIBRARY, 'library.json'), FORMAT = 1;
 const isMap = (x) => x !== null && typeof x === 'object' && !Array.isArray(x), list = (x) => (Array.isArray(x) ? x.filter(isMap) : []), slashes = (p) => p.split(path.sep).join('/');
@@ -80,7 +80,7 @@ export async function add(from, { name, alt, isAsked = true } = {}) {
     if (!f) L.films.push(f = { id, day: isDay(F.day) ? F.day : null, posts: L.places.map(({ asks, ...p }) => ({ ...p, done: false, fields: asks.map((label) => ({ label, text: '' })) })), check: null });
     const shape = shapeOf(F), isSquare = shape === 'wide' && (F.w || 1920) <= (F.h || 1080) * 1.05;
     Object.assign(f, { name: text(name) || (f.isNamed && f.name) || text(F.title) || path.basename(dir), folder: dir, made: today(), dur: F.dur, wide: shape === 'wide' ? final : undefined, upright: shape === 'upright' ? final : at(up) ? up : undefined, cover: isOwn ? own : undefined, colour: f.isColoured ? f.colour : colour });
-    for (const [k, on] of [['isSquare', isSquare], ['isStill', !isOwn && shape === 'wide']]) if (on) f[k] = true; else delete f[k]; if (text(name)) f.isNamed = true; if (text(alt)) f.alt = text(alt); const to = coverOf(f); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to + '.part', jpg); fs.renameSync(to + '.part', to); return { film: f, isNew, isOwn, isOld: f.upright === up && at(up) < at(final) }; });
+    for (const [k, on] of [['isSquare', isSquare], ['isStill', !isOwn && shape === 'wide']]) if (on) f[k] = true; else delete f[k]; if (text(name)) f.isNamed = true; if (text(alt)) f.alt = text(alt); const to = coverOf(f); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to + '.part', jpg); patient(() => fs.renameSync(to + '.part', to)); return { film: f, isNew, isOwn, isOld: f.upright === up && at(up) < at(final) }; });
 }
 
 // After a tool has made one of its files. What goes wrong here is told, and is no failure of that file.

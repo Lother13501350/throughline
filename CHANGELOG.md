@@ -24,6 +24,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 - Once a film is finished, the main button in the row is **Open library** instead of **Open film**, and the panel no longer
   names the file's size and frame rate.
 
+### Fixed
+
+- On Windows, a change to a brand or to your habits could end with an error and not be kept when something else, such as the
+  side panel, read the same file at that moment. It is now tried again until it is kept.
+
 ## [0.6.0] - 2026-12-25
 
 ### Added
