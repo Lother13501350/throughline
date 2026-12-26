@@ -97,10 +97,12 @@ export const saidAbove = (L: Words, f: Listed, now: number) => ({
 })
 
 // ── the page itself ──
-// What is asked for waits in the prompt box, to be finished or sent. Where there is no box to write in, it is sent.
-async function ask($: EngineInterface, text: string) {
-  const put = await $.prompt.fill({ text }).catch(() => undefined)
-  return put?.isFilled ? undefined : $.prompt.submit({ text, asUser: true }).catch(() => undefined)
+// What is asked for waits in the prompt box, to be finished or sent, below what is already written there. Only where there is no box to
+// write in it is sent: while a question is open in the chat, or when nobody answers, nothing is.
+export async function ask($: EngineInterface, text: string) {
+  const draft = await $.prompt.read().then((box) => box.text, () => '')
+  const put = await $.prompt.fill({ text: draft && !draft.endsWith('\n') ? `\n${text}` : text, mode: 'append' }).catch(() => undefined)
+  return put && !put.isFilled && put.refusal === 'no_composer' ? $.prompt.submit({ text, asUser: true }).catch(() => undefined) : undefined
 }
 function page($: EngineInterface, L: Words, language: unknown): Page {
   const heard = async (line: string) => {

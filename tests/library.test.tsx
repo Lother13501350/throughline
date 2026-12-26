@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
 import { bigDate, contrast, coverArt, coverStrip, hue, wideDate } from '../hooks/look'
-import { dueNow, filmIn, libraryWords, saidAbove, wall } from '../hooks/library'
+import { ask, dueNow, filmIn, libraryWords, saidAbove, wall } from '../hooks/library'
 import type { Listed } from '../types'
 
 const BAND = {
@@ -26,7 +26,7 @@ const film = (id: string, name: string, day: string | null, done = 0): Told => (
 type On = Parameters<TestBody>[1]
 // Stands for the engine, for `tl library` and for the page's server.
 function under(on: On, films: Told[], next: string | null) {
-  const at = { films, next, error: undefined as string | undefined, reads: 0, now: NOON, opened: [] as string[][], app: [] as { tool: string; url?: unknown }[], filled: [] as string[], sent: [] as string[], hasBox: true, hasApp: true, isGone: false, servers: [] as string[][], tell: (_: string) => {} }
+  const at = { films, next, error: undefined as string | undefined, reads: 0, now: NOON, opened: [] as string[][], app: [] as { tool: string; url?: unknown }[], filled: [] as string[], sent: [] as string[], draft: '', hasApp: true, isGone: false, servers: [] as string[][], tell: (_: string) => {} }
   const lines: string[] = []
   let wake = () => {}
   at.tell = (line) => {
@@ -43,9 +43,11 @@ function under(on: On, films: Told[], next: string | null) {
   on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs: Number.MAX_SAFE_INTEGER, isLink: false } }))
   on('fs.read', () => ({ value: JSON.stringify({ file: 'App', dur: 86 }) }))
   on('prompt.fill', (_, e) => {
-    if (at.hasBox) at.filled.push(e.text)
-    return { isFilled: at.hasBox } as never
+    expect(e.mode).toBe('append')
+    at.filled.push(e.text)
+    return { isFilled: true } as never
   })
+  on('prompt.read', () => ({ value: { text: at.draft, cursor: at.draft.length } }) as never)
   on('prompt.submit', (_, e) => {
     at.sent.push(e.text)
     return { text: e.text }
@@ -177,7 +179,7 @@ for (const surface of ['desktop', 'terminal', 'vscode', 'mobile'] as const) {
   })
 }
 
-test('what the page asks for waits in the prompt box, or is sent where there is none', async ($, on) => {
+test('what the page asks for waits in the prompt box', async ($, on) => {
   const at = under(on, [film('oreo', 'Oreo’s new logo', '2027-01-02')], 'oreo')
   await $.session.start({ cwd: '/work/app', surface: 'desktop', isInteractive: true })
   await settle()
@@ -187,16 +189,33 @@ test('what the page asks for waits in the prompt box, or is sent where there is 
   await settle()
   expect(at.filled).toEqual(['Make a film for Jan 5.'])
   expect(at.sent).toHaveLength(0)
-  at.hasBox = false
-  at.tell('ask "Write the posts for \\"Tea\\"."')
-  await settle()
-  expect(at.sent).toEqual(['Write the posts for "Tea".'])
   // What is no message is not one.
   at.tell('ask {"text":"no"}')
   at.tell('something else')
   await settle()
-  expect(at.sent).toHaveLength(1)
+  expect(at.filled).toHaveLength(1)
+  expect(at.sent).toHaveLength(0)
   await ui.unmount()
+})
+
+test('it is sent only where there is no prompt box, and what is written there stays', async () => {
+  const asks = async (draft: string, put: { isFilled: boolean; refusal?: string }) => {
+    const said: unknown[] = []
+    const prompt = {
+      read: async () => ({ text: draft, cursor: 0 }), submit: async (e: { text: string }) => { said.push(`sent ${e.text}`) },
+      fill: async (e: { text: string; mode?: string }) => {
+        if (put.isFilled) said.push(`${e.mode} ${e.text}`)
+        return put
+      },
+    }
+    await ask({ prompt } as never, 'A film')
+    return said
+  }
+  expect(await asks('', { isFilled: true })).toEqual(['append A film'])
+  expect(await asks('Half a thought', { isFilled: true })).toEqual(['append \nA film'])
+  expect(await asks('', { isFilled: false, refusal: 'no_composer' })).toEqual(['sent A film'])
+  // under a question in the chat, with no answer, or for a reason not told, nothing is sent
+  for (const refusal of ['dialog', 'unanswered', undefined]) expect(await asks('', { isFilled: false, refusal })).toEqual([])
 })
 
 test('an empty library, one that cannot be read, and none at all', async ($, on) => {
@@ -315,6 +334,10 @@ test('a free day in the panel asks for a film', async ($, on) => {
   expect(await ui.find({ type: 'Text', text: /^●$/ })).toBeDefined()
   await ui.press({ key: 'free-2027-01-03' })
   expect(at.filled).toEqual(['Make a film for Jan 3.'])
+  // what is already written stays, and this goes below it
+  at.draft = 'Half a thought'
+  await ui.press({ key: 'free-2027-01-03' })
+  expect(at.filled[1]).toBe('\nMake a film for Jan 3.')
   await ui.unmount()
 })
 
