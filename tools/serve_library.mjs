@@ -2,7 +2,7 @@
 // The address holds a secret, so no other page can find it. The page ticks off what is posted, moves a film to another day and shows
 // its files in their folder. With --beside somebody listens: `ask "..."` is a message of the person to Claude, `changed` says that the
 // page has changed something, `pages N` how many of them are open. Ten minutes after the last page has closed it ends by itself.
-import crypto from 'node:crypto'; import fs from 'node:fs'; import http from 'node:http'; import path from 'node:path'; import { spawn } from 'node:child_process'; import { fileURLToPath, pathToFileURL } from 'node:url';
+import crypto from 'node:crypto'; import fs from 'node:fs'; import http from 'node:http'; import path from 'node:path'; import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 import { MAC, TOOLS, WIN } from './lib/core.mjs'; import { change, coverOf, files, load, rev, setDay, setDone, setSeen, told } from './lib/library.mjs';
 const REST = 600000, run = (cmd, args) => { const p = spawn(cmd, args, { stdio: 'ignore', detached: true }); p.on('error', () => {}); p.unref(); };
 // opens a page, or shows a file where it lies
@@ -53,4 +53,5 @@ export function openPage() {
   const p = spawn(process.execPath, [fileURLToPath(import.meta.url)], { stdio: ['ignore', 'pipe', 'ignore'], detached: true });
   return new Promise((ok, no) => { let t = ''; p.on('error', no); p.on('exit', () => no(Error('the page could not be served'))); p.stdout.on('data', (d) => { t += d; const [url, more] = t.split('\n'); if (more === undefined) return; p.stdout.destroy(); p.unref(); if (!process.env.THROUGHLINE_NO_BROWSER) openAddress(url); ok(url); }); });
 }
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) { process.stdout.on('error', () => {}); const [, , ...a] = process.argv; console.log(await serveLibrary({ language: a.includes('zh-Hant') ? 'zh-Hant' : 'en', isBeside: a.includes('--beside') })); }
+// started by itself, not loaded by another tool: told by its name, as the skill's folder may be reached through a link, and then the paths differ
+if (path.basename(process.argv[1] ?? '') === 'serve_library.mjs') { process.stdout.on('error', () => {}); const [, , ...a] = process.argv; console.log(await serveLibrary({ language: a.includes('zh-Hant') ? 'zh-Hant' : 'en', isBeside: a.includes('--beside') })); }
