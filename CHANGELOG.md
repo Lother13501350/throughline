@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-26
+
 ### Added
 
 - **Library**: every finished film lands there by itself, with its cover, the day it goes out and the words for each place you
@@ -164,7 +166,8 @@ The first release.
 - Cut-outs with macOS Vision, or with open models on any system.
 - `tl selftest`: a four-second film made with every tool.
 
-[Unreleased]: https://github.com/Lother13501350/throughline/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/Lother13501350/throughline/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/Lother13501350/throughline/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/Lother13501350/throughline/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Lother13501350/throughline/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Lother13501350/throughline/compare/v0.3.0...v0.4.0
