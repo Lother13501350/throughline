@@ -30,7 +30,9 @@ export type Tab = 'film' | 'library' | 'brands' | 'habits'
 // A finished film as the panel lists it. `goes`: when it goes out next, none while it has no day. `left`: of its `places`, how many
 // it has not reached yet. `isStill`: its cover is a frame of a wide film.
 export type Goes = { day: string; time: string }
-export type Listed = { id: string; name: string; folder: string; colour: string; isStill: boolean; cover: string; goes?: Goes; places: number; left: number }
+// `slots`: when it goes out, and where to at that moment. `check`: something to look at before it is posted.
+export type Slot = Goes & { names: string[] }
+export type Listed = { id: string; name: string; folder: string; colour: string; isStill: boolean; cover: string; goes?: Goes; places: number; left: number; day?: string; slots?: Slot[]; check?: boolean }
 export type Library = { next: string | null; films: Listed[]; error?: string }
 // A brand as `tl brand` tells it. `check`: Claude read it somewhere and the person has not confirmed it yet.
 export type Entry = { check?: boolean; lost?: boolean }

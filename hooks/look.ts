@@ -161,22 +161,31 @@ export const rule = (k: Rule, isOn: boolean): string => {
 }
 
 // ── the library ──
-// The colour of a film as a ground: what is written on it, the same a little quieter, as quiet as it stays easy to read, and a button
-// under the pointer.
-export type Hue = { ground: string; ink: string; quiet: string; lit: string }
+// The colour of a film as a ground: what is written on it, the same a little quieter, as quiet as it stays easy to read, a button
+// under the pointer, and a thin line.
+export type Hue = { ground: string; ink: string; quiet: string; lit: string; line: string }
 export function hue(colour: string): Hue {
   const ground = isHex(colour) ? colour : '#222222', ink = contrast(ground, '#FFFFFF') >= contrast(ground, '#111111') ? '#FFFFFF' : '#111111'
   const [a, b] = [parts(ink), parts(ground)]
-  const mixed = [0.72, 0.8, 0.88].map((k) => `#${a.map((x, i) => Math.round(x * k + (b[i] ?? 0) * (1 - k)).toString(16).padStart(2, '0')).join('')}`)
-  return { ground, ink, quiet: mixed.find((h) => contrast(h, ground) >= 4.5) ?? ink, lit: mixed[2] ?? ink }
+  const mix = (k: number) => `#${a.map((x, i) => Math.round(x * k + (b[i] ?? 0) * (1 - k)).toString(16).padStart(2, '0')).join('')}`
+  return { ground, ink, quiet: [0.72, 0.8, 0.88].map(mix).find((h) => contrast(h, ground) >= 4.5) ?? ink, lit: mix(0.88), line: mix(0.35) }
 }
-// A film's cover with round corners. A still of a wide film lies on the film's colour; without a picture the colour is there alone.
+// A film's cover with round corners. A still of a wide film lies on the film's colour; without a picture, or with one too heavy for a
+// drawing in the panel (131072 characters), the colour is there alone.
 export const coverArt = (data: string | undefined, film: { colour: string; isStill: boolean }, w: number, h: number, r: number): string =>
-  svg(w, h, `<clipPath id="r${w}"><rect width="${w}" height="${h}" rx="${r}"/></clipPath><g clip-path="url(#r${w})"><rect width="${w}" height="${h}" fill="${isHex(film.colour) ? film.colour : LINE}"/>${data ? picture(data, 0, 0, w, h, `preserveAspectRatio="xMidYMid ${film.isStill ? 'meet' : 'slice'}"`) : ''}</g>`)
+  svg(w, h, `<clipPath id="r${w}"><rect width="${w}" height="${h}" rx="${r}"/></clipPath><g clip-path="url(#r${w})"><rect width="${w}" height="${h}" fill="${isHex(film.colour) ? film.colour : LINE}"/>${data && data.length < 130_000 ? picture(data, 0, 0, w, h, `preserveAspectRatio="xMidYMid ${film.isStill ? 'meet' : 'slice'}"`) : ''}</g>`)
 // the part of it that fits beside the words above the prompt: below its headline
 export const coverStrip = (data: string | undefined, film: { colour: string; isStill: boolean }): string => {
   const h = film.isStill ? 60 : 190, y = (60 - h) * 0.62
   return svg(107, 60, `<rect width="107" height="60" fill="${isHex(film.colour) ? film.colour : LINE}"/>${data ? picture(data, 0, y, 107, h, 'preserveAspectRatio="xMidYMid slice"') : ''}`)
+}
+// A day without a film: an empty place with a plus, as large as a cover.
+export const freePlace = (w: number, h: number, r: number): string =>
+  svg(w, h, `<rect x="1.5" y="1.5" width="${w - 3}" height="${h - 3}" rx="${r}" fill="none" stroke="#6A6A66" stroke-width="2.6" stroke-dasharray="8 7"/><path d="M${w / 2} ${h / 2 - 22}v44M${w / 2 - 22} ${h / 2}h44" stroke="${INK}" stroke-width="3.4" stroke-linecap="round"/>`)
+// The day of the film at the top. It is drawn large and shrinks to the room beside the cover.
+export const wideDate = (s: string, ink: string): string => {
+  const size = Math.min(104, 320 / (wide(s) * 0.54)), h = Math.ceil(size * 0.98)
+  return svg(320, h, `<text x="${(-size * 0.05).toFixed(1)}" y="${(size * 0.79).toFixed(1)}" fill="${ink}" font-family="${LETTERS}" font-size="${size.toFixed(1)}" font-weight="800" letter-spacing="${(-size * 0.035).toFixed(1)}">${esc(s)}</text>`)
 }
 export const bigDate = (s: string, ink = '#8E8E93'): string => svg(168, 42, `<text x="-2" y="34" fill="${ink}" font-family="${LETTERS}" font-size="${Math.min(38, 168 / (wide(s) * 0.57)).toFixed(1)}" font-weight="700" letter-spacing="-1.3">${esc(s)}</text>`)
 

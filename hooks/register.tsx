@@ -581,7 +581,7 @@ export const register: Register = (on, options) => {
         <Box flexDirection="column" gap={night ? 'md' : 1} {...(night && !tint ? { padding: 'md' as const } : {})} {...ground}>
           {!tint && head}
           {page === 'library'
-            ? await libraryPage($, { ui: { Box, Text, Button, Svg }, night, L: S, tint, head, open: (surface, id) => openLibrary($, surface, { language: options?.language, id }), button: pill({ Box, Text, Button }, night, toLibrary($, options?.language), tint) })
+            ? await libraryPage($, { ui: { Box, Text, Button, Svg }, night, L: S, tint, head, room: e.props.bodyColumns, open: (surface, id) => openLibrary($, surface, { language: options?.language, id }), button: pill({ Box, Text, Button }, night, toLibrary($, options?.language), tint) })
             : page === 'brands'
             ? await brandsPage($, { ui: { Box, Text, Button, Image, Input, Svg }, night, columns, cwd, L: B, nav, toHabits: () => goTo('habits') })
             : await habitsPage($, { ui: { Box, Text, Button, Input, Svg }, night, columns, cwd, language: options?.language, L: B, nav })}

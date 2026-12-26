@@ -3,11 +3,11 @@
 import { atom, read, update } from 'claude-code'
 import type { ElementConstructor, EngineInterface, RenderNode, SvgProps } from 'claude-code'
 
-import type { Goes, Library, Listed } from '../types'
+import type { Goes, Library, Listed, Slot } from '../types'
 import { asked, openBeside, serve } from './beside'
 import type { Page } from './beside'
 import { inLine, pictures } from './brands'
-import { INK, MUTED, NIGHT, ORANGE, bigDate, coverArt, hue } from './look'
+import { INK, MUTED, NIGHT, ORANGE, bigDate, coverArt, freePlace, hue, wideDate } from './look'
 import type { Hue } from './look'
 import { openAddress } from './open'
 
@@ -18,7 +18,8 @@ const EN = {
   next: 'NEXT', today: 'TODAY', when: 'When?', noDay: 'No day yet', pick: 'Pick a day', out: 'Posted',
   none: 'No films yet', lands: 'Every finished film lands here by itself, with its cover, its day and its words.', noTool: 'The library could not be read: node did not answer.',
   day: (m: number, d: number) => `${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]} ${d}`, at: (day: string, time: string) => `${day}, ${time}`,
-  week: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+  week: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], ago: (n: number) => (n === 1 ? ', yesterday' : `, ${n} days ago`), list: ', ',
+  coming: 'Coming up', room: 'Room for the next one', free: 'Free', days: (n: number) => `${n} free days`, more: (n: number) => `${n} more`, look: '1 thing to look at first', make: (day: string) => `Make a film for ${day}.`,
 }
 const WORDS: Record<'en' | 'zh-Hant', typeof EN> = {
   en: EN,
@@ -26,15 +27,16 @@ const WORDS: Record<'en' | 'zh-Hant', typeof EN> = {
     title: '作品庫', open: '打開作品庫', goes: (n) => `要發到 ${n} 個地方`, posted: (n, of) => `已發 ${n} / ${of}`,
     next: '接下來', today: '今天', when: '哪天？', noDay: '還沒定哪天', pick: '挑一天', out: '已發布',
     none: '還沒有影片', lands: '影片做好就會自己進來，封面、日期和貼文都在這裡。', noTool: '讀不到作品庫：node 沒有回應。',
-    day: (m, d) => `${m}月${d}日`, at: (day, time) => `${day} ${time}`, week: ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'],
+    day: (m, d) => `${m}月${d}日`, at: (day, time) => `${day} ${time}`, week: ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'], ago: (n) => `，過了 ${n} 天`, list: '、',
+    coming: '接下來', room: '留給下一部', free: '空著', days: (n) => `空 ${n} 天`, more: (n) => `還有 ${n} 部`, look: '發之前先看一件事', make: (day) => `做一部 ${day} 要發的影片。`,
   },
 }
 type Words = typeof EN
 export const libraryWords = (language: unknown): Words => WORDS[language === 'zh-Hant' ? 'zh-Hant' : 'en']
 
 // ── what is in it ──
-type Post = { time: string; after: number; done: boolean }
-type Told = { next: string | null; error?: string; films: { id: string; name: string; folder: string; colour: string; day: string | null; isStill: boolean; cover: string; posts: Post[] }[] }
+type Post = { name?: string; time: string; after: number; done: boolean }
+type Told = { next: string | null; error?: string; films: { id: string; name: string; folder: string; colour: string; day: string | null; isStill: boolean; cover: string; check?: unknown; posts: Post[] }[] }
 const plus = (day: string, n: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
 // When it goes out next: the earliest of the places it has not reached yet, or of all once it is everywhere.
 function goes(day: string | null, posts: Post[]): Goes | undefined {
@@ -43,9 +45,20 @@ function goes(day: string | null, posts: Post[]): Goes | undefined {
   const [first] = (wait.length ? wait : posts).map((p) => ({ day: plus(day, p.after), time: p.time })).sort((a, b) => (a.day + a.time < b.day + b.time ? -1 : 1))
   return first ?? { day, time: '' }
 }
+// When it goes out, the first moment first, and where to at each.
+function slots(day: string | null, posts: Post[]): Slot[] {
+  const all = new Map<string, Slot>()
+  if (day) for (const p of posts) {
+    const at = { day: plus(day, p.after), time: p.time }, key = at.day + at.time
+    all.set(key, { ...at, names: [...(all.get(key)?.names ?? []), ...(p.name ? [p.name] : [])] })
+  }
+  return [...all].sort(([x], [y]) => (x < y ? -1 : 1)).map(([, s]) => s)
+}
 const slim = (a: Told): Library => ({
   next: a.next, ...(a.error ? { error: a.error } : {}),
-  films: a.films.map(({ id, name, folder, colour, day, isStill, cover, posts }): Listed => ({ id, name, folder, colour, isStill, cover, goes: goes(day, posts), places: posts.length, left: posts.filter((p) => !p.done).length })),
+  films: a.films.map(({ id, name, folder, colour, day, isStill, cover, check, posts }): Listed => ({
+    id, name, folder, colour, isStill, cover, goes: goes(day, posts), places: posts.length, left: posts.filter((p) => !p.done).length, day: day ?? undefined, slots: slots(day, posts), check: !!check,
+  })),
 })
 
 export async function refreshLibrary($: EngineInterface, L: Words) {
@@ -84,14 +97,17 @@ export const saidAbove = (L: Words, f: Listed, now: number) => ({
 })
 
 // ── the page itself ──
+// What is asked for waits in the prompt box, to be finished or sent. Where there is no box to write in, it is sent.
+async function ask($: EngineInterface, text: string) {
+  const put = await $.prompt.fill({ text }).catch(() => undefined)
+  return put?.isFilled ? undefined : $.prompt.submit({ text, asUser: true }).catch(() => undefined)
+}
 function page($: EngineInterface, L: Words, language: unknown): Page {
   const heard = async (line: string) => {
     if (line === 'changed') return refreshLibrary($, L)
     const text = asked(line)
     if (!text) return undefined
-    // What the page asks for waits in the prompt box, to be finished or sent. Where there is no box to write in, it is sent.
-    const put = await $.prompt.fill({ text }).catch(() => undefined)
-    return put?.isFilled ? undefined : $.prompt.submit({ text, asUser: true }).catch(() => undefined)
+    return ask($, text)
   }
   return { key: 'library', argv: ['node', `${$.plugin.root}/tools/serve_library.mjs`, language === 'zh-Hant' ? 'zh-Hant' : 'en', '--beside'], heard }
 }
@@ -105,7 +121,7 @@ export async function openLibrary($: EngineInterface, surface: string, { languag
 }
 
 // ── in the panel ──
-const SMALL = { w: 54, h: 96, fit: 'contain', kind: 'jpg' } as const, LARGE = { w: 232, h: 412, fit: 'contain', kind: 'jpg' } as const
+const SMALL = { w: 54, h: 96, fit: 'contain', kind: 'jpg' } as const, LARGE = { w: 232, h: 412, fit: 'contain', kind: 'jpg' } as const, TOP = { w: 320, h: 569, fit: 'contain', kind: 'jpg' } as const
 export async function coverIn($: EngineInterface, f: Listed): Promise<string | undefined> {
   return (await pictures($, [f.cover], LARGE))[0]
 }
@@ -119,9 +135,114 @@ export async function hueAtTop($: EngineInterface): Promise<Hue | undefined> {
   const a = await read($, library), f = a ? atTop(a) : undefined
   return f && hue(f.colour)
 }
+// What stands below it, as on the page of its own: the films that wait, by day, and the days between them that are still free; a long
+// stretch of those is one place. With no film waiting there is `room` for the next ones.
+export type Place = { film: Listed } | { day: string; days: number }
+export function wall(a: Library, first: Listed, today: string, room: number): { places: Place[]; isRoom: boolean } {
+  const used = new Set(a.films.map((f) => f.day)), rest = waiting(a).filter((f) => f !== first), places: Place[] = []
+  const dated = rest.filter((f) => f.day).sort((x, y) => ((x.day ?? '') < (y.day ?? '') ? -1 : 1)), end = dated[dated.length - 1]?.day ?? ''
+  places.push(...dated.filter((f) => (f.day ?? '') < today).map((film) => ({ film })))
+  for (let d = today; d <= end; d = plus(d, 1)) {
+    places.push(...dated.filter((f) => f.day === d).map((film) => ({ film })))
+    if (used.has(d)) continue
+    let days = 1
+    while (!used.has(plus(d, days))) days++
+    if (days > 4) {
+      places.push({ day: d, days })
+      d = plus(d, days - 1)
+    } else places.push({ day: d, days: 1 })
+  }
+  places.push(...rest.filter((f) => !f.day).map((film) => ({ film })))
+  if (places.length) return { places, isRoom: false }
+  for (let d = plus(first.day && first.day > today ? first.day : today, 1); places.length < room; d = plus(d, 1)) if (!used.has(d)) places.push({ day: d, days: 1 })
+  return { places, isRoom: true }
+}
+// The desktop's page looks like the page of its own: on the colour of the film at the top its cover, its day and where it goes, and
+// below that a wall of covers. `room`: how many columns the panel has. Sizes are parts of it, so nothing runs over its edge.
+const MOST = 12
+async function coverPage($: EngineInterface, a: Library, first: Listed, { ui: { Box, Text, Button, Svg }, L, open, button, tint, head, room }: Sheet & { tint: Hue; ui: { Svg: ElementConstructor<SvgProps> } }): Promise<RenderNode> {
+  const today = dayOf(await $.clock.now()), across = room < 46 ? 2 : room < 70 ? 3 : 4, width = across === 2 ? '48%' : across === 3 ? '31%' : '23%'
+  const { places, isRoom } = wall(a, first, today, across * 2), shown = places.slice(0, MOST), hidden = places.slice(MOST).filter((p) => 'film' in p).length
+  const [[cover], small] = await Promise.all([pictures($, [first.cover], TOP), pictures($, shown.flatMap((p) => ('film' in p ? [p.film.cover] : [])), LARGE)])
+  const press = (f: Listed) => async (e: { surface: string }) => { await open(e.surface, f.id) }
+  const isOut = first.places > 0 && !first.left, late = first.day && !isOut ? Math.round((Date.parse(today) - Date.parse(first.day)) / 86_400_000) : 0
+  const week = isOut ? L.out : first.day ? `${L.week[new Date(`${first.day}T00:00:00Z`).getUTCDay()] ?? ''}${late > 0 ? L.ago(late) : ''}` : L.noDay
+  const line = <Box height={0.06} width="100%" backgroundColor={tint.line} />
+  let n = 0
+  const place = (p: Place) => {
+    const film = 'film' in p ? p.film : undefined, day = film ? film.day : 'day' in p ? p.day : undefined, days = 'days' in p ? p.days : 1
+    const date = !day ? L.pick : film ? L.at(md(L, day), film.slots?.[0]?.time ?? '').replace(/[,\s]+$/, '') : `${md(L, day)}${days > 1 ? ` – ${md(L, plus(day, days - 1))}` : ''}`
+    const name = film ? film.name : days > 1 ? L.days(days) : L.free
+    const art = film ? coverArt(small[n++], film, 270, 480, 16) : freePlace(270, 480, 16)
+    return (
+      <Box flexDirection="column" width={width} minWidth={0}>
+        <Button key={film ? `open-${film.id}` : `free-${day}`} label={film ? `${name}, ${date}` : L.make(md(L, day ?? today))} plain onPress={film ? press(film) : () => ask($, L.make(md(L, day ?? today)))}>
+          <Box flexDirection="column" gap="xs">
+            <Svg source={art} alt="" />
+            <Box flexDirection="column" gap={0}>
+              <Box gap="xs" alignItems="center">
+                <Text size="footnote" weight="bold" wrap="truncate-end" color={day ? INK : ORANGE}>{date}</Text>
+                {film?.check && day && <Text size="caption" color={ORANGE}>●</Text>}
+              </Box>
+              <Text size="footnote" wrap="truncate-end" color={MUTED}>{name}</Text>
+            </Box>
+          </Box>
+        </Button>
+      </Box>
+    )
+  }
+  const rows = Array.from({ length: Math.ceil(shown.length / across) }, (_, i) => shown.slice(i * across, (i + 1) * across))
+  return (
+    <Box flexDirection="column" gap={0}>
+      <Box flexDirection="column" gap="md" padding="md" backgroundColor={tint.ground}>
+        {head}
+        <Box gap={across === 2 ? 'md' : 'lg'} alignItems={across === 2 ? 'flex-start' : 'center'}>
+          <Box flexDirection="column" width={across === 2 ? '42%' : across === 3 ? '35%' : '30%'} minWidth={0} flexShrink={0}>
+            <Button key="open-next" label={first.name} plain onPress={press(first)}><Svg source={coverArt(cover, first, 320, 569, 16)} alt="" /></Button>
+          </Box>
+          <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0} gap="sm">
+            <Svg source={wideDate(first.day ? md(L, first.day) : L.when, tint.ink)} alt={first.day ? md(L, first.day) : L.when} />
+            <Box flexDirection="column" gap={0}>
+              <Text size="heading" weight="semibold" color={tint.ink}>{week}</Text>
+              <Text size="heading" weight="bold" color={tint.ink}>{first.name}</Text>
+            </Box>
+            {!!first.slots?.length && (
+              <Box flexDirection="column" gap={0}>
+                {first.slots.map((s) => (
+                  <Box flexDirection="column" gap={0}>
+                    {line}
+                    <Box flexWrap="wrap" columnGap="sm" rowGap={0} paddingY="xs">
+                      <Text size="footnote" weight="bold" color={tint.ink}>{L.at(md(L, s.day), s.time)}</Text>
+                      <Text size="footnote" color={tint.ink}>{s.names.join(L.list)}</Text>
+                    </Box>
+                  </Box>
+                ))}
+                {line}
+              </Box>
+            )}
+            {first.left > 0 && first.left < first.places && <Text size="footnote" color={tint.quiet}>{status(L, first)}</Text>}
+            {first.check && !isOut && <Text size="footnote" weight="semibold" color={tint.ink}>{L.look}</Text>}
+            <Box>{button}</Box>
+          </Box>
+        </Box>
+      </Box>
+      <Box flexDirection="column" gap="md" padding="md">
+        <Text size="title" weight="bold" color={INK}>{isRoom ? L.room : L.coming}</Text>
+        {rows.map((row) => (
+          <Box justifyContent="space-between">
+            {row.map(place)}
+            {Array.from({ length: across - row.length }, () => <Box width={width} />)}
+          </Box>
+        ))}
+        {hidden > 0 && <Box><Button key="open-more" label={L.more(hidden)} plain onPress={(e: { surface: string }) => open(e.surface)}><Text weight="semibold" color={INK}>{`${L.more(hidden)} →`}</Text></Button></Box>}
+      </Box>
+    </Box>
+  )
+}
 // `tint`: the colour of the film at the top. With it the page is as wide as the panel, and the panel's `head` lies on it as well.
-type Sheet = { ui: Ui; night: boolean; L: Words; open: (surface: string, id?: string) => unknown; button: RenderNode; tint?: Hue; head: RenderNode }
-export async function libraryPage($: EngineInterface, { ui, night, L, open, button, tint, head }: Sheet): Promise<RenderNode> {
+type Sheet = { ui: Ui; night: boolean; L: Words; open: (surface: string, id?: string) => unknown; button: RenderNode; tint?: Hue; head: RenderNode; room: number }
+export async function libraryPage($: EngineInterface, sheet: Sheet): Promise<RenderNode> {
+  const { ui, night, L, open, button, tint } = sheet
   const { Box, Text, Button, Svg } = ui, ink = night ? { color: INK } : {}, faint = night ? { color: MUTED } : { dimColor: true }
   const a = await read($, library)
   if (!a) return <Box />
@@ -134,6 +255,7 @@ export async function libraryPage($: EngineInterface, { ui, night, L, open, butt
       </Box>
     )
   }
+  if (tint && Svg) return coverPage($, a, first, { ...sheet, tint, ui: { ...ui, Svg } })
   const list = waiting(a).filter((f) => f !== first).sort((x, y) => Number(!x.goes) - Number(!y.goes)).slice(0, 6)
   const [[cover], small] = await Promise.all([pictures($, [first.cover], LARGE), Svg && list.length ? pictures($, list.map((f) => f.cover), SMALL) : []])
   const press = (f: Listed) => async (e: { surface: string }) => { await open(e.surface, f.id) }
@@ -141,21 +263,20 @@ export async function libraryPage($: EngineInterface, { ui, night, L, open, butt
   const big = first.goes ? md(L, first.goes.day) : L.when
   const isOut = first.places > 0 && !first.left
   const week = first.goes ? (isOut ? L.out : L.at(L.week[new Date(`${first.goes.day}T00:00:00Z`).getUTCDay()] ?? '', first.goes.time).replace(/[,\s]+$/, '')) : L.noDay
-  const strong = tint ? { color: tint.ink } : ink, soft = tint ? { color: tint.quiet } : night ? { color: '#B5B5BA' } : faint
   const next = (
-    <Box gap={night ? 'md' : 1} alignItems="flex-end">
+    <Box gap={1} alignItems="flex-end">
       {Svg && (
         <Button key="open-next" label={first.name} plain onPress={press(first)}>
           <Svg source={coverArt(cover, first, 116, 206, 8)} alt="" width={116} height={206} />
         </Button>
       )}
-      <Box flexDirection="column" flexGrow={1} flexShrink={1} gap={night ? 0.4 : 0}>
+      <Box flexDirection="column" flexGrow={1} flexShrink={1} gap={0}>
         <Box flexDirection="column" gap={0}>
-          {Svg ? <Svg source={bigDate(big, tint?.ink ?? (night ? INK : undefined))} alt={big} height={42} width={168} /> : <Text weight="bold">{big}</Text>}
-          <Text weight="semibold" {...strong}>{week}</Text>
+          {Svg ? <Svg source={bigDate(big)} alt={big} height={42} width={168} /> : <Text weight="bold">{big}</Text>}
+          <Text weight="semibold">{week}</Text>
         </Box>
-        <Text {...soft}>{first.name}</Text>
-        {status(L, first) !== '' && <Text mono size="footnote" color={tint?.quiet ?? ORANGE}>{status(L, first)}</Text>}
+        <Text {...faint}>{first.name}</Text>
+        {status(L, first) !== '' && <Text mono size="footnote" color={ORANGE}>{status(L, first)}</Text>}
       </Box>
     </Box>
   )
@@ -164,7 +285,7 @@ export async function libraryPage($: EngineInterface, { ui, night, L, open, butt
       {list.map((f, i) => {
         const words = (
           <Box flexDirection="column" gap={0} flexGrow={1} flexShrink={1}>
-            <Text weight="semibold" wrap="truncate-end" {...ink}>{f.name}</Text>
+            <Text weight="semibold" wrap="truncate-end">{f.name}</Text>
             <Text size="footnote" {...(f.goes ? faint : { color: ORANGE })}>{when(f)}</Text>
           </Box>
         )
@@ -172,7 +293,6 @@ export async function libraryPage($: EngineInterface, { ui, night, L, open, butt
         return (
           <Button key={`open-${f.id}`} label={`${f.name}, ${when(f)}`} plain onPress={press(f)}>
             <Box flexDirection="column" gap={0}>
-              {night && !(tint && !i) && <Box height={0.05} width="100%" backgroundColor="#1E1E22" />}
               <Box gap="sm" alignItems="center" paddingY="xs">
                 <Svg source={coverArt(small[i], f, 27, 48, 3)} alt="" width={27} height={48} />
                 {words}
@@ -183,11 +303,5 @@ export async function libraryPage($: EngineInterface, { ui, night, L, open, butt
       })}
     </Box>
   )
-  if (!tint) return <Box flexDirection="column" gap={night ? 'md' : 1}>{next}<Box>{button}</Box>{after}</Box>
-  return (
-    <Box flexDirection="column" gap={0}>
-      <Box flexDirection="column" gap="md" padding="md" backgroundColor={tint.ground}>{head}{next}<Box>{button}</Box></Box>
-      {after && <Box flexDirection="column" paddingX="md" paddingY="sm">{after}</Box>}
-    </Box>
-  )
+  return <Box flexDirection="column" gap={1}>{next}<Box>{button}</Box>{after}</Box>
 }

@@ -1,8 +1,8 @@
 import { expect, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
-import { bigDate, contrast, coverArt, coverStrip, hue } from '../hooks/look'
-import { dueNow, filmIn, libraryWords, saidAbove } from '../hooks/library'
+import { bigDate, contrast, coverArt, coverStrip, hue, wideDate } from '../hooks/look'
+import { dueNow, filmIn, libraryWords, saidAbove, wall } from '../hooks/library'
 import type { Listed } from '../types'
 
 const BAND = {
@@ -18,10 +18,10 @@ declare function setTimeout(fn: () => void, ms: number): unknown
 const JPG = '/9j/4AAQSkZJRgABAQ=='
 const NOON = new Date(2027, 0, 2, 12).getTime()
 
-type Told = { id: string; name: string; folder: string; colour: string; day: string | null; isStill: boolean; cover: string; posts: { time: string; after: number; done: boolean }[] }
+type Told = { id: string; name: string; folder: string; colour: string; day: string | null; isStill: boolean; cover: string; check?: unknown; posts: { name: string; time: string; after: number; done: boolean }[] }
 const film = (id: string, name: string, day: string | null, done = 0): Told => ({
   id, name, day, folder: `/work/app/${id}`, colour: '#2F5FEB', isStill: false, cover: `/home/library/${id}/cover.jpg`,
-  posts: [{ time: '22:00', after: 0 }, { time: '22:00', after: 0 }, { time: '08:00', after: 1 }].map((p, i) => ({ ...p, done: i < done })),
+  posts: [{ name: 'IG Reels', time: '22:00', after: 0 }, { name: 'X', time: '22:00', after: 0 }, { name: 'YouTube', time: '08:00', after: 1 }].map((p, i) => ({ ...p, done: i < done })),
 })
 type On = Parameters<TestBody>[1]
 // Stands for the engine, for `tl library` and for the page's server.
@@ -153,7 +153,7 @@ for (const surface of ['desktop', 'terminal', 'vscode', 'mobile'] as const) {
     await $.session.start({ cwd: '/work/app', surface, isInteractive: true })
     const ui = await $.ui.mount({ ...PANEL, surface })
     await ui.press({ key: 'tab-library' })
-    expect(await ui.find({ type: 'Text', text: /^Saturday, 22:00$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: surface === 'desktop' ? /^Saturday$/ : /^Saturday, 22:00$/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /^1 of 3 posted$/ })).toBeDefined()
     expect(await ui.find({ key: 'open-tea' })).toBeDefined()
     // One without a day waits at the end; one that is out is no longer here.
@@ -243,6 +243,8 @@ test('which film is due, and whose folder it is', () => {
 test('its drawings hold no foreign markup', () => {
   expect(bigDate('<b>', '#FFF')).not.toContain('<b>')
   expect(coverArt(undefined, { colour: 'red"/><script>', isStill: false }, 27, 48, 3)).not.toContain('script')
+  expect(wideDate('<b>', '#FFF')).not.toContain('<b>')
+  expect(coverArt('A'.repeat(140_000), { colour: '#2F5FEB', isStill: false }, 270, 480, 16).length).toBeLessThan(1000)
   expect(coverStrip(JPG, { colour: '#2F5FEB', isStill: true })).toContain('height="60"')
 })
 
@@ -265,18 +267,72 @@ test('the upper part of the panel’s library lies on the colour of the film tha
   expect(await ground('#FAC03B')).toBe(false)
   await ui.press({ key: 'tab-library' })
   expect(await ground('#FAC03B')).toBe(true)
-  expect((await ui.find({ type: 'Text', text: /^Saturday, 22:00$/ }))?.props.color).toBe('#111111')
-  expect((await ui.find({ type: 'Text', text: /^Tea$/ }))?.props.color).toBe('#F3F2EE')
+  expect((await ui.find({ type: 'Text', text: /^Saturday$/ }))?.props.color).toBe('#111111')
+  expect((await ui.find({ type: 'Text', text: /^Jan 4, 22:00$/ }))?.props.color).toBe('#F3F2EE')
   // The next one is up: its colour, and white words on it.
   at.films = [film('tea', 'Tea', '2027-01-04')]
   at.next = 'tea'
   await ui.press({ key: 'tab-library' })
   expect(await ground('#2F5FEB')).toBe(true)
-  expect((await ui.find({ type: 'Text', text: /^Monday, 22:00$/ }))?.props.color).toBe('#FFFFFF')
+  expect((await ui.find({ type: 'Text', text: /^Monday$/ }))?.props.color).toBe('#FFFFFF')
   // The other pages stay as they are.
   await ui.press({ key: 'tab-film' })
   expect(await ground('#2F5FEB')).toBe(false)
   await ui.unmount()
+})
+
+test('the panel’s library is a wall of covers, as wide as the panel allows', async ($, on) => {
+  const many = Array.from({ length: 16 }, (_, i) => film(`f${i}`, `Film ${i}`, `2027-01-${String(i + 2).padStart(2, '0')}`))
+  const at = under(on, many, 'f0')
+  await $.session.start({ cwd: '/work/app', surface: 'desktop', isInteractive: true })
+  for (const [bodyColumns, width] of [[34, '48%'], [57, '31%'], [80, '23%']] as const) {
+    const ui = await $.ui.mount({ ...PANEL, props: { ...PANEL.props, bodyColumns }, surface: 'desktop' })
+    await ui.press({ key: 'tab-library' })
+    expect((await ui.findAll({ type: 'Box' })).filter((x) => x.props.width === width)).toHaveLength(12)
+    await ui.press({ key: 'tab-film' })
+    await ui.unmount()
+  }
+  const ui = await $.ui.mount({ ...PANEL, surface: 'desktop' })
+  await ui.press({ key: 'tab-library' })
+  expect(await ui.find({ type: 'Text', text: /^Coming up$/ })).toBeDefined()
+  // where it goes, and when
+  expect(await ui.find({ type: 'Text', text: /^Jan 2, 22:00$/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^IG Reels, X$/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^YouTube$/ })).toBeDefined()
+  // fifteen wait, twelve are shown; the others are on the page
+  expect((await ui.find({ key: 'open-more' }))?.text).toContain('3 more')
+  await ui.press({ key: 'open-more' })
+  expect(at.app).toContainEqual({ tool: 'preview_start', url: 'http://127.0.0.1:5123/secret/library#' })
+  await ui.unmount()
+})
+
+test('a free day in the panel asks for a film', async ($, on) => {
+  const at = under(on, [film('oreo', 'Oreo’s new logo', '2027-01-02'), { ...film('tea', 'Tea', '2027-01-04'), check: { text: 'Is it out?' } }], 'oreo')
+  await $.session.start({ cwd: '/work/app', surface: 'desktop', isInteractive: true })
+  const ui = await $.ui.mount({ ...PANEL, surface: 'desktop' })
+  await ui.press({ key: 'tab-library' })
+  expect(await ui.find({ type: 'Text', text: /^Free$/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^●$/ })).toBeDefined()
+  await ui.press({ key: 'free-2027-01-03' })
+  expect(at.filled).toEqual(['Make a film for Jan 3.'])
+  await ui.unmount()
+})
+
+test('which films and free days stand on the wall', () => {
+  const f = (id: string, day?: string, left = 1): Listed => ({ id, name: id, folder: '', colour: '#000000', isStill: false, cover: '', places: 1, left, ...(day ? { day, goes: { day, time: '22:00' } } : {}) })
+  const on = (films: Listed[], today = '2027-01-02') => {
+    const { places, isRoom } = wall({ next: 'a', films }, films[0] as Listed, today, 4)
+    return `${isRoom ? 'room ' : ''}${places.map((p) => ('film' in p ? p.film.id : `${p.day.slice(5)}x${p.days}`)).join(' ')}`
+  }
+  expect(on([f('a', '2027-01-02'), f('b', '2027-01-04'), f('c', '2027-01-04'), f('d')])).toBe('01-03x1 b c d')
+  // one that is late stands first; one that is out is not here, and its day is not free
+  expect(on([f('a', '2026-12-30'), f('b', '2026-12-31'), f('c', '2027-01-02', 0), f('d', '2027-01-03')])).toBe('b d')
+  // four free days are four places, more of them are one
+  expect(on([f('a', '2027-01-02'), f('b', '2027-01-07')])).toBe('01-03x1 01-04x1 01-05x1 01-06x1 b')
+  expect(on([f('a', '2027-01-02'), f('b', '2027-03-01')])).toBe('01-03x57 b')
+  // nothing waits: room for the next ones, after the film that is there
+  expect(on([f('a', '2027-01-05')])).toBe('room 01-06x1 01-07x1 01-08x1 01-09x1')
+  expect(on([f('a')])).toBe('room 01-03x1 01-04x1 01-05x1 01-06x1')
 })
 
 test('words on a film’s colour can be read, whatever the colour', () => {
