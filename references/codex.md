@@ -12,7 +12,7 @@ The tools draw in a headless browser, serve pages on `127.0.0.1`, fetch footage 
 
 ## Write each command in full
 
-Set the film's folder as the working directory of the command, and write the command itself out:
+Set the working directory of the command instead of using `cd`: the project for `doctor`, `setup`, `update`, `new` and `brand`, the film's folder for everything else (and for `brand brief`, `brand record` and `brand use ... --film`). Write the command itself out:
 
 ```
 node /full/path/to/throughline/tools/tl.mjs frames work/look.jpg 1 2 3
