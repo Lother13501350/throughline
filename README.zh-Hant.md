@@ -33,7 +33,7 @@
 /plugin install throughline --marketplace Lother13501350/throughline
 ```
 
-在 Claude Code 貼上這行，打開你的專案，按下 **Make**（製作）。Claude 會先讀你的專案、想出構想、排好分鏡、把影片做出來，然後停在預覽等你看。三個步驟寫在[快速開始](#快速開始)。
+在 Claude Code 貼上這行，打開你的專案，按下 **Make**（製作）。Claude 會先讀你的專案、想出構想、排好分鏡、把影片做出來，然後停在預覽等你看。三個步驟寫在[快速開始](#快速開始)。用 Codex 的人[也能用](#在-codex-裡使用實驗版)，目前是實驗版。
 
 > **不想自己跑？** 同一位作者做的 [Motiarc](https://motiarc.com/go/throughline-readme) 可以替你把影片做出來。說說你的生意就能開始，第一支片的預覽免費。
 
@@ -98,6 +98,34 @@
 
 > [!NOTE]
 > Throughline 還在 1.0 之前，指令和檔案可能在版本之間改變，[變更紀錄](CHANGELOG.md)會寫清楚。每次做新片前它會看看有沒有新版，[你說好才會更新](docs/guide.zh-Hant.md#更新)。
+
+### 在 Codex 裡使用（實驗版）
+
+同一個 skill、同一套工具，也能在 [Codex](https://learn.chatgpt.com/docs/build-skills) 裡跑。工具在 Mac 上的 Codex 通過了自我測試；Windows 和 Linux 還沒試過，也**還沒有人用它做完一整部影片**。你做了的話，歡迎[告訴我們結果](https://github.com/Lother13501350/throughline/issues)。
+
+**1. 安裝**，只要一次。在終端機貼上這兩行，再重新打開 Codex：
+
+```sh
+git clone https://github.com/Lother13501350/throughline.git ~/.agents/skills/throughline
+node ~/.agents/skills/throughline/tools/tl.mjs setup
+```
+
+**2. 叫出 skill 的名字。** 新版的 Codex 只讓模型看到 skill 的名稱，不寫名字它可能想不到要用這個：
+
+```
+$throughline 幫這個專案做一部影片
+```
+
+**3. 讓工具在沙箱外執行。** 工具要用瀏覽器來畫畫面，Codex 的沙箱不讓瀏覽器啟動，所以 Codex 會來問你能不能執行。想一次允許，就加上這條規則，再重新打開 Codex：
+
+```sh
+mkdir -p ~/.codex/rules
+printf 'prefix_rule(pattern=["node","%s"],decision="allow")\n' "$HOME/.agents/skills/throughline/tools/tl.mjs" > ~/.codex/rules/throughline.rules
+```
+
+加了之後，`tl` 做的每件事都會直接在沙箱外執行，不再問你，包括 Codex 替你的影片寫的程式。想每次都被問，就不要加；刪掉這個檔案就會恢復。
+
+Codex 裡沒有「製作」按鈕，也沒有側邊面板：它會在對話裡告訴你做到哪一步，預覽會是一個檔案。在預覽裡按 **交給 Codex**，會把你要改的地方複製起來，貼到對話裡就可以。品牌、習慣和作品庫都放在 `~/.throughline`，兩邊共用同一份。
 
 ## 怎麼做出來的
 

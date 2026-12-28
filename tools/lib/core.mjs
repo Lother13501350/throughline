@@ -4,6 +4,8 @@ export const TOOLS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 
 export const HOME = process.env.THROUGHLINE_HOME || path.join(os.homedir(), '.throughline'), WIN = process.platform === 'win32', MAC = process.platform === 'darwin';
 // ~/.throughline/local.json belongs to this computer: { "chrome": path, "python": path, "final": "command that replaces tl final" }
 export const local = () => { try { return JSON.parse(fs.readFileSync(path.join(HOME, 'local.json'), 'utf8')); } catch { return {}; } };
+// The pages name the chat they hand things to. In Codex that is Codex; everywhere else their words stay exactly as written.
+export const named = (words, env = process.env) => (!env.CLAUDECODE && (env.CODEX_THREAD_ID || env.CODEX_SANDBOX) ? words.replace(/Claude( Code)?/g, 'Codex') : words);
 export const python = () => [process.env.THROUGHLINE_PYTHON, local().python, path.join(HOME, 'venv', ...(WIN ? ['Scripts', 'python.exe'] : ['bin', 'python']))].find((p) => p && fs.existsSync(p));
 const under = (dir, re, depth = 4) => { const out = []; const walk = (d, n) => { let L; try { L = fs.readdirSync(d, { withFileTypes: true }); } catch { return; } for (const e of L) { const f = path.join(d, e.name); if (re.test(e.name) && !e.isDirectory()) out.push(f); else if (e.isDirectory() && n) walk(f, n - 1); } }; walk(dir, depth); return out; };
 export function chrome() {

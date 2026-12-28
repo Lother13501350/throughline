@@ -34,7 +34,8 @@ one idea only your product could have, real footage, motion written in code, mus
 ```
 
 Type that in Claude Code, open your project, press **Make**. Claude reads the project, finds the idea, plans the film,
-builds it and stops at a preview for you. [Quick start](#quick-start) has the three steps.
+builds it and stops at a preview for you. [Quick start](#quick-start) has the three steps. You use Codex? It
+[runs there too](#in-codex-experimental), as an experiment.
 
 > **Rather not run it yourself?** [Motiarc](https://motiarc.com/go/throughline-readme), from the maker of Throughline,
 > makes the film for you. Tell it about your business; the preview of your first film is free.
@@ -111,6 +112,41 @@ Make a brand film for https://example.com
 > [!NOTE]
 > Throughline is before 1.0. Until then, commands and files can change between versions; the [changelog](CHANGELOG.md)
 > says how. It looks for a newer version before each film and [updates only if you say yes](docs/guide.md#updating).
+
+### In Codex (experimental)
+
+The same skill and the same tools also run in [Codex](https://learn.chatgpt.com/docs/build-skills). The tools pass their
+self-test there on a Mac; Windows and Linux have not been tried, and **nobody has made a whole film with it yet**. If you
+do, [tell us how it went](https://github.com/Lother13501350/throughline/issues).
+
+**1. Install it**, once, in a terminal, then restart Codex:
+
+```sh
+git clone https://github.com/Lother13501350/throughline.git ~/.agents/skills/throughline
+node ~/.agents/skills/throughline/tools/tl.mjs setup
+```
+
+**2. Ask for a film by the skill's name.** Newer versions of Codex show the model only the names of skills, so
+without the name it may not think of this one:
+
+```
+$throughline make a film of this project
+```
+
+**3. Let its tools out of the sandbox.** They draw in a headless browser, which Codex's sandbox does not let start, so Codex
+asks you about these commands. To allow them for good, add this rule and restart Codex:
+
+```sh
+mkdir -p ~/.codex/rules
+printf 'prefix_rule(pattern=["node","%s"],decision="allow")\n' "$HOME/.agents/skills/throughline/tools/tl.mjs" > ~/.codex/rules/throughline.rules
+```
+
+With the rule, everything `tl` does runs outside the sandbox without a question, and that includes the code Codex writes for
+your film. Leave it out if you would rather be asked. Delete the file to take it back.
+
+There is no **Make** button and no side panel in Codex: it tells you in the chat how far the film is, and gives you the
+preview as a file. **Send to Codex** in the preview copies your changes for you to paste into the chat.
+Your brands, habits and library are the same ones in both, as they live in `~/.throughline`.
 
 ## How it works
 

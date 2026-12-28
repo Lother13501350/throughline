@@ -55,6 +55,8 @@ Keep these in mind at every step. They are why the process looks the way it does
 
 `TL` below stands for `node <this skill's folder>/tools/tl.mjs`. `TL doctor` says what is missing, `TL setup` installs it (Node 20.9+, Python 3.10+ and ffmpeg must be there), `TL selftest` makes a 4-second film with every tool. `TL` alone lists all commands. Except for `new` and `setup`, run commands inside the film's folder.
 
+In Codex, read [references/codex.md](references/codex.md) before the first command: its sandbox stops these tools, and some things here work differently there.
+
 ## Before each new film
 
 Run `TL update` before anything else. It changes nothing in the skill; it says whether a newer version is out and what changed.

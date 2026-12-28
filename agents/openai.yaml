@@ -1,0 +1,8 @@
+# How Codex and the ChatGPT desktop app show this skill. Claude Code does not read it.
+interface:
+  display_name: "Throughline by Motiarc"
+  short_description: "Brand and product films made from scratch"
+  icon_small: "./.claude-plugin/icon.png"
+  icon_large: "./.claude-plugin/icon.png"
+  brand_color: "#FF4A1C"
+  default_prompt: "Use $throughline to make a film of this project."

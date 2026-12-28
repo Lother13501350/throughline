@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ## [Unreleased]
 
+### Added
+
+- Throughline runs in Codex, as an experiment: how to install it is in the
+  [README](README.md#in-codex-experimental). The skill tells Codex how to run the tools there, and the preview and the library
+  say Codex where they say Claude in Claude Code. Nothing changes in Claude Code.
+
 ## [0.7.0] - 2026-12-26
 
 ### Added

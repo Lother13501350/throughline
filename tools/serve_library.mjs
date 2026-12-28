@@ -3,7 +3,7 @@
 // its files in their folder. With --beside somebody listens: `ask "..."` is a message of the person to Claude, `changed` says that the
 // page has changed something, `pages N` how many of them are open. Ten minutes after the last page has closed it ends by itself.
 import crypto from 'node:crypto'; import fs from 'node:fs'; import http from 'node:http'; import path from 'node:path'; import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url';
-import { MAC, TOOLS, WIN } from './lib/core.mjs'; import { change, coverOf, files, load, rev, setDay, setDone, setSeen, told } from './lib/library.mjs';
+import { MAC, TOOLS, WIN, named } from './lib/core.mjs'; import { change, coverOf, files, load, rev, setDay, setDone, setSeen, told } from './lib/library.mjs';
 const REST = 600000, run = (cmd, args) => { const p = spawn(cmd, args, { stdio: 'ignore', detached: true }); p.on('error', () => {}); p.unref(); };
 // opens a page, or shows a file where it lies
 export const openAddress = (url) => (MAC ? run('open', [url]) : WIN ? run('cmd', ['/c', 'start', '', url.replace(/&/g, '^&')]) : run('xdg-open', [url]));
@@ -22,7 +22,7 @@ function send(q, r, file) {
 
 export function serveLibrary({ language = 'en', isBeside = false } = {}) {
   const at = `/${crypto.randomBytes(18).toString('base64url')}/library`, pages = new Set(), say = (s) => { if (isBeside) console.log(s); }; let seen = rev(), idle;
-  const page = fs.readFileSync(path.join(TOOLS, 'lib/library.html'), 'utf8').replace('/*SETUP*/', () => `const LANG=${JSON.stringify(language)},IS_BESIDE=${isBeside},SYSTEM=${JSON.stringify(MAC ? 'mac' : WIN ? 'windows' : 'linux')};`);
+  const words = fs.readFileSync(path.join(TOOLS, 'lib/library.html'), 'utf8'), page = (isBeside ? words : named(words)).replace('/*SETUP*/', () => `const LANG=${JSON.stringify(language)},IS_BESIDE=${isBeside},SYSTEM=${JSON.stringify(MAC ? 'mac' : WIN ? 'windows' : 'linux')};`);
   const state = () => { try { return { rev: rev(), ...told() }; } catch (e) { return { rev: rev(), films: [], places: [], next: null, error: e.message }; } };
   const rest = () => { clearTimeout(idle); if (!pages.size) idle = setTimeout(() => process.exit(0), REST); }; rest();
   const tell = (e) => { for (const r of pages) r.write(`data: ${e}\n\n`); };
