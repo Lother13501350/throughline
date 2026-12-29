@@ -5,11 +5,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-29
+
 ### Added
 
 - Throughline runs in Codex, as an experiment: how to install it is in the
   [README](README.md#in-codex-experimental). The skill tells Codex how to run the tools there, and the preview and the library
-  say Codex where they say Claude in Claude Code. Nothing changes in Claude Code.
+  say Codex where they say Claude in Claude Code. The tools pass their self-test there on a Mac; nobody has made a whole film
+  with it yet. Nothing changes in Claude Code.
 
 ## [0.7.0] - 2026-12-26
 
@@ -172,7 +175,8 @@ The first release.
 - Cut-outs with macOS Vision, or with open models on any system.
 - `tl selftest`: a four-second film made with every tool.
 
-[Unreleased]: https://github.com/Lother13501350/throughline/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/Lother13501350/throughline/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/Lother13501350/throughline/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/Lother13501350/throughline/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/Lother13501350/throughline/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Lother13501350/throughline/compare/v0.4.0...v0.5.0
