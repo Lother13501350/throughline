@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
 import { bigDate, contrast, coverArt, coverStrip, hue, wideDate } from '../hooks/look'
-import { ask, dueNow, filmIn, libraryWords, saidAbove, wall } from '../hooks/library'
+import { abreast, ask, dueNow, filmIn, headFor, leaveLibrary, libraryWords, saidAbove, stay, wall, whereTo } from '../hooks/library'
 import type { Listed } from '../types'
 
 const BAND = {
@@ -322,6 +322,74 @@ test('the panel’s library is a wall of covers, as wide as the panel allows', a
   expect((await ui.find({ key: 'open-more' }))?.text).toContain('3 more')
   await ui.press({ key: 'open-more' })
   expect(at.app).toContainEqual({ tool: 'preview_start', url: 'http://127.0.0.1:5123/secret/library#' })
+  await ui.unmount()
+})
+
+test('a panel left where the wall changes does not turn over and back', () => {
+  let across = 0
+  const seen = (rooms: number[]) => rooms.map((room) => (across = abreast(room, across)))
+  expect(seen([34, 45, 46, 48, 49, 48, 45, 44, 43])).toEqual([2, 2, 2, 2, 3, 3, 3, 3, 2])
+  expect(seen([60, 70, 72, 73, 70, 67, 66])).toEqual([3, 3, 3, 4, 4, 4, 3])
+  expect([45, 46, 69, 70].map((room) => abreast(room))).toEqual([2, 3, 3, 4])
+})
+
+test('the film that was at the top of the panel stays there when the wall changes', () => {
+  // The numbers were measured in the app: a page of 12 covers, two in a row at 400 pixels, three at 470.
+  expect(stay({ across: 2, room: 43, offset: 40 }, { across: 3, room: 51 })).toBeGreaterThan(20)
+  expect(stay({ across: 2, room: 43, offset: 40 }, { across: 3, room: 51 })).toBeLessThan(26)
+  // back and forth the panel stays in its place and does not climb
+  for (const offset of [22, 34, 40]) {
+    let at = offset
+    for (let i = 0; i < 6; i++) {
+      at = stay({ across: 3, room: 48, offset: at }, { across: 2, room: 43 }) ?? 0
+      at = stay({ across: 2, room: 43, offset: at }, { across: 3, room: 48 }) ?? 0
+    }
+    expect(Math.abs(at - offset)).toBeLessThan(2)
+  }
+  // the wall has not come up yet, or nothing changed: nothing moves
+  expect(stay({ across: 2, room: 43, offset: 3 }, { across: 3, room: 51 })).toBeUndefined()
+  expect(stay({ across: 2, room: 43, offset: 40 }, { across: 2, room: 44 })).toBeUndefined()
+})
+
+test('the panel’s own move ends, and the person’s scrolling goes first', () => {
+  const move = (offset: number, by: number, contentRows: number, kind: 'person' | 'plugin' = 'plugin') =>
+    whereTo({ offset, by, bodyRows: 35, contentRows, origin: kind === 'person' ? { kind } : { kind, name: 'motiarc-throughline' } })
+  expect(move(7, 1, 100)).toBe(7)
+  headFor(22)
+  expect(move(0, -40, 100)).toBe(22)
+  // the browser pushes the page, twice at most: that is nobody's scrolling
+  expect(move(34, -6, 69, 'person')).toBe(34)
+  expect(move(40, 6, 126, 'person')).toBe(40)
+  expect(move(0, -40, 126)).toBe(22)
+  expect(move(23, 1, 126, 'person')).toBe(23)
+  expect(move(0, -23, 126)).toBe(0)
+  // a longer page that is not known yet: a row away from the end, and there once it is
+  headFor(63)
+  expect(move(0, -34, 69)).toBe(33)
+  expect(move(0, -33, 126)).toBe(63)
+  // a row that never comes: at the end, and quiet from then on
+  headFor(500)
+  let at = 34
+  for (let i = 0; i < 12; i++) at = move(0, -at, 69)
+  expect(at).toBe(0)
+  leaveLibrary()
+})
+
+test('a panel that is resized keeps its wall until it is clearly wider or narrower', async ($, on) => {
+  under(on, Array.from({ length: 16 }, (_, i) => film(`f${i}`, `Film ${i}`, `2027-01-${String(i + 2).padStart(2, '0')}`)), 'f0')
+  await $.session.start({ cwd: '/work/app', surface: 'desktop', isInteractive: true })
+  const props = (bodyColumns: number) => ({ ...PANEL.props, bodyColumns, scroll: { offset: 40, bodyRows: 35 } })
+  const ui = await $.ui.mount({ ...PANEL, props: props(43), surface: 'desktop' })
+  await ui.press({ key: 'tab-library' })
+  for (const [bodyColumns, width] of [[43, '48%'], [47, '48%'], [51, '31%'], [45, '31%'], [43, '48%'], [47, '48%']] as const) {
+    await ui.redraw(props(bodyColumns))
+    expect((await ui.findAll({ type: 'Box' })).filter((x) => x.props.width === width)).toHaveLength(12)
+  }
+  // another page and back: the wall is as it was
+  await ui.press({ key: 'tab-film' })
+  await ui.press({ key: 'tab-library' })
+  expect((await ui.findAll({ type: 'Box' })).filter((x) => x.props.width === '48%')).toHaveLength(12)
+  await ui.press({ key: 'tab-film' })
   await ui.unmount()
 })
 

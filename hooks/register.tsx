@@ -10,7 +10,7 @@ import type { Frame, Run, Tab } from '../types'
 import { asked, openBeside } from './beside'
 import { brandWords, brandsPage, firstLook, refresh, refreshSeen } from './brands'
 import { habitsPage, refreshHabits } from './habits'
-import { coverIn, dueNow, filmIn, hueAtTop, libraryPage, libraryWords, openLibrary, readLibrary, refreshLibrary, saidAbove } from './library'
+import { coverIn, dueNow, filmIn, hueAtTop, leaveLibrary, libraryPage, libraryWords, openLibrary, readLibrary, refreshLibrary, saidAbove, whereTo } from './library'
 import { openFile } from './open'
 import { INK, LINE, MUTED, NIGHT, ORANGE, ORANGE_LIT, PANEL_ICON, PLAY, REC, clock, code, coverStrip, emptyFrame, mark, ruler, rulerText, tallness } from './look'
 import type { Hue } from './look'
@@ -508,6 +508,8 @@ export const register: Register = (on, options) => {
     )
   })
 
+  on('ui.scroll', { component: 'Pane', requestId: PANEL }, ($, e, next) => next({ ...e, offset: whereTo(e) }))
+
   on('ui.render', { component: 'Pane', requestId: PANEL }, async ($, e) => {
     const r = await read($, run)
     const { Box, Text, Button, Image, Input } = $.ui.resolve(e)
@@ -538,6 +540,7 @@ export const register: Register = (on, options) => {
     const wide = Math.max(6, Math.round(columns * Math.min(1, 1 / tall)))
     const rows = Math.max(1, Math.round(wide * tall * (e.surface === 'terminal' ? 0.5 : 0.41)))
     const page = await read($, tab)
+    if (page !== 'library') leaveLibrary()
     // The library's page wears the colour of the film that goes out next, up to the panel's own upper edge.
     const tint = night && page === 'library' ? await hueAtTop($) : undefined
     const goTo = async (to: typeof page) => {
@@ -581,7 +584,7 @@ export const register: Register = (on, options) => {
         <Box flexDirection="column" gap={night ? 'md' : 1} {...(night && !tint ? { padding: 'md' as const } : {})} {...ground}>
           {!tint && head}
           {page === 'library'
-            ? await libraryPage($, { ui: { Box, Text, Button, Svg }, night, L: S, tint, head, room: e.props.bodyColumns, open: (surface, id) => openLibrary($, surface, { language: options?.language, id }), button: pill({ Box, Text, Button }, night, toLibrary($, options?.language), tint) })
+            ? await libraryPage($, { ui: { Box, Text, Button, Svg }, night, L: S, tint, head, room: e.props.bodyColumns, offset: e.props.scroll.offset, open: (surface, id) => openLibrary($, surface, { language: options?.language, id }), button: pill({ Box, Text, Button }, night, toLibrary($, options?.language), tint) })
             : page === 'brands'
             ? await brandsPage($, { ui: { Box, Text, Button, Image, Input, Svg }, night, columns, cwd, L: B, nav, toHabits: () => goTo('habits') })
             : await habitsPage($, { ui: { Box, Text, Button, Input, Svg }, night, columns, cwd, language: options?.language, L: B, nav })}

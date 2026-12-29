@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ## [Unreleased]
 
+### Fixed
+
+- The library in the side panel no longer jumps while you resize it. The covers you are looking at stay in sight when the wall
+  goes from two to three or four in a row and back, and a panel left at the width where that happens no longer switches to and
+  fro.
+
 ## [0.8.0] - 2026-12-29
 
 ### Added

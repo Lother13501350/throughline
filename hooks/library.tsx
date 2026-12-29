@@ -1,7 +1,7 @@
 // The library in the panel and above the prompt: the film that goes out next, and the ones after it. The whole library is a
 // page of its own, which opens beside the chat. Both ask `tl library`, so that they and Claude always work on the same files.
 import { atom, read, update } from 'claude-code'
-import type { ElementConstructor, EngineInterface, RenderNode, SvgProps } from 'claude-code'
+import type { ElementConstructor, EngineInterface, RenderNode, SvgProps, UiScrollInput } from 'claude-code'
 
 import type { Goes, Library, Listed, Slot } from '../types'
 import { asked, openBeside, serve } from './beside'
@@ -162,8 +162,61 @@ export function wall(a: Library, first: Listed, today: string, room: number): { 
 // The desktop's page looks like the page of its own: on the colour of the film at the top its cover, its day and where it goes, and
 // below that a wall of covers. `room`: how many columns the panel has. Sizes are parts of it, so nothing runs over its edge.
 const MOST = 12
-async function coverPage($: EngineInterface, a: Library, first: Listed, { ui: { Box, Text, Button, Svg }, L, open, button, tint, head, room }: Sheet & { tint: Hue; ui: { Svg: ElementConstructor<SvgProps> } }): Promise<RenderNode> {
-  const today = dayOf(await $.clock.now()), across = room < 46 ? 2 : room < 70 ? 3 : 4, width = across === 2 ? '48%' : across === 3 ? '31%' : '23%'
+// How many covers stand side by side. The number holds for a few columns more than it takes to get there: on a panel left at the
+// line, a few pixels would turn the page over and back.
+export const abreast = (room: number, was = 0) => (room < (was === 2 ? 49 : was ? 44 : 46) ? 2 : room < (was === 4 ? 67 : was ? 73 : 70) ? 3 : 4)
+const COVER = { 2: { small: 48, top: 42 }, 3: { small: 31, top: 35 }, 4: { small: 23, top: 30 } } as const
+export type Wall = { across: 2 | 3 | 4; room: number; offset: number }
+// Where the wall starts and how tall one row of it is, in the panel's own rows. In the app a column is 8.6 pixels and a row 20.
+const measure = ({ across, room }: Omit<Wall, 'offset'>) => {
+  const tall = (part: number) => (((room * 8.6 - 28) * part) / 100) * (16 / 9)
+  return { start: (117 + Math.max(tall(COVER[across].top), 240)) / 20, row: (tall(COVER[across].small) + 58) / 20 }
+}
+// Another number of covers in a row makes the page much longer or shorter. The row to show, so that the first covers that are seen
+// whole, or nearly, stay where they are; none where the wall has not come up yet. It goes by the one in their middle: by the first
+// of them the panel would climb a little with every change.
+export function stay(was: Wall, now: Omit<Wall, 'offset'>): number | undefined {
+  const from = measure(was), to = measure(now), { offset } = was, line = Math.ceil((offset - from.start) / from.row - 0.25)
+  if (was.across === now.across || line < 0 || offset < from.start - from.row * 0.75) return undefined
+  return Math.max(0, Math.round(to.start + Math.floor(Math.floor(line * was.across + (was.across - 1) / 2) / now.across) * to.row + (offset - from.start - line * from.row)))
+}
+let drawn: Wall | undefined
+// The row the panel is on its way to after such a change.
+let goal: { row: number; pushes: number; asks: number } | undefined
+// Another page of the panel is open: where this one stood no longer counts, how many covers stood side by side does.
+export function leaveLibrary(): void {
+  if (drawn) drawn = { ...drawn, offset: 0 }
+  goal = undefined
+}
+export const headFor = (row: number) => (goal = { row, pushes: 2, asks: 8 })
+// Where a move of the panel goes. The person's own scrolling wins. But a page that gets shorter or longer is also pushed by the
+// browser, and that reads the same: two such moves change nothing yet. Beyond the end the engine knows of there is no way at
+// first. It hears how long the page has become once the panel has moved, so the panel goes to that end, or a row short of it, and
+// is asked again, a few times at most.
+export function whereTo(e: Pick<UiScrollInput, 'offset' | 'by' | 'bodyRows' | 'contentRows' | 'origin'>): number {
+  if (!goal) return e.offset
+  if (e.origin.kind === 'person') {
+    if (goal.pushes-- <= 0) goal = undefined
+    return e.offset
+  }
+  const end = Math.max(0, e.contentRows - e.bodyRows)
+  if (goal.row <= end) return goal.row
+  if (goal.asks-- > 0) return e.offset - e.by === end ? Math.max(0, end - 1) : end
+  goal = undefined
+  return end
+}
+async function coverPage($: EngineInterface, a: Library, first: Listed, { ui: { Box, Text, Button, Svg }, L, open, button, tint, head, room, offset }: Sheet & { tint: Hue; ui: { Svg: ElementConstructor<SvgProps> } }): Promise<RenderNode> {
+  const today = dayOf(await $.clock.now()), was = drawn, across = abreast(room, was?.across), width = `${COVER[across].small}%` as const
+  // Where the panel stood before it was resized: a page that gets shorter has pushed it up by now.
+  drawn = { across, room, offset }
+  const row = was && stay(was, drawn)
+  if (row !== undefined) {
+    const to = headFor(row)
+    void $.clock.sleep(600).then(() => { if (goal === to) goal = undefined }, () => undefined)
+  }
+  if (goal?.row === offset) goal = undefined
+  // Asked for while drawing: only then is `whereTo` heard, which names the row.
+  if (goal) void $.ui.scroll({ in: 'film', to: 'start' }).catch(() => undefined)
   const { places, isRoom } = wall(a, first, today, across * 2), shown = places.slice(0, MOST), hidden = places.slice(MOST).filter((p) => 'film' in p).length
   const [[cover], small] = await Promise.all([pictures($, [first.cover], TOP), pictures($, shown.flatMap((p) => ('film' in p ? [p.film.cover] : [])), LARGE)])
   const press = (f: Listed) => async (e: { surface: string }) => { await open(e.surface, f.id) }
@@ -199,7 +252,7 @@ async function coverPage($: EngineInterface, a: Library, first: Listed, { ui: { 
       <Box flexDirection="column" gap="md" padding="md" backgroundColor={tint.ground}>
         {head}
         <Box gap={across === 2 ? 'md' : 'lg'} alignItems={across === 2 ? 'flex-start' : 'center'}>
-          <Box flexDirection="column" width={across === 2 ? '42%' : across === 3 ? '35%' : '30%'} minWidth={0} flexShrink={0}>
+          <Box flexDirection="column" width={`${COVER[across].top}%` as const} minWidth={0} flexShrink={0}>
             <Button key="open-next" label={first.name} plain onPress={press(first)}><Svg source={coverArt(cover, first, 320, 569, 16)} alt="" /></Button>
           </Box>
           <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0} gap="sm">
@@ -242,7 +295,7 @@ async function coverPage($: EngineInterface, a: Library, first: Listed, { ui: { 
   )
 }
 // `tint`: the colour of the film at the top. With it the page is as wide as the panel, and the panel's `head` lies on it as well.
-type Sheet = { ui: Ui; night: boolean; L: Words; open: (surface: string, id?: string) => unknown; button: RenderNode; tint?: Hue; head: RenderNode; room: number }
+type Sheet = { ui: Ui; night: boolean; L: Words; open: (surface: string, id?: string) => unknown; button: RenderNode; tint?: Hue; head: RenderNode; room: number; offset: number }
 export async function libraryPage($: EngineInterface, sheet: Sheet): Promise<RenderNode> {
   const { ui, night, L, open, button, tint } = sheet
   const { Box, Text, Button, Svg } = ui, ink = night ? { color: INK } : {}, faint = night ? { color: MUTED } : { dimColor: true }
