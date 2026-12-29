@@ -194,11 +194,12 @@ export const headFor = (row: number) => (goal = { row, pushes: 2, asks: 8 })
 // first. It hears how long the page has become once the panel has moved, so the panel goes to that end, or a row short of it, and
 // is asked again, a few times at most.
 export function whereTo(e: Pick<UiScrollInput, 'offset' | 'by' | 'bodyRows' | 'contentRows' | 'origin'>): number {
-  if (!goal) return e.offset
   if (e.origin.kind === 'person') {
-    if (goal.pushes-- <= 0) goal = undefined
+    if (goal && goal.pushes-- <= 0) goal = undefined
     return e.offset
   }
+  // Asked for just before the row was reached or given up: the panel stays where it is.
+  if (!goal) return e.offset - e.by
   const end = Math.max(0, e.contentRows - e.bodyRows)
   if (goal.row <= end) return goal.row
   if (goal.asks-- > 0) return e.offset - e.by === end ? Math.max(0, end - 1) : end

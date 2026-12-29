@@ -354,7 +354,7 @@ test('the film that was at the top of the panel stays there when the wall change
 test('the panel’s own move ends, and the person’s scrolling goes first', () => {
   const move = (offset: number, by: number, contentRows: number, kind: 'person' | 'plugin' = 'plugin') =>
     whereTo({ offset, by, bodyRows: 35, contentRows, origin: kind === 'person' ? { kind } : { kind, name: 'motiarc-throughline' } })
-  expect(move(7, 1, 100)).toBe(7)
+  expect(move(7, 1, 100, 'person')).toBe(7)
   headFor(22)
   expect(move(0, -40, 100)).toBe(22)
   // the browser pushes the page, twice at most: that is nobody's scrolling
@@ -362,7 +362,8 @@ test('the panel’s own move ends, and the person’s scrolling goes first', () 
   expect(move(40, 6, 126, 'person')).toBe(40)
   expect(move(0, -40, 126)).toBe(22)
   expect(move(23, 1, 126, 'person')).toBe(23)
-  expect(move(0, -23, 126)).toBe(0)
+  // a move that was still under way then leaves the panel where the person put it, not at the top
+  expect(move(0, -23, 126)).toBe(23)
   // a longer page that is not known yet: a row away from the end, and there once it is
   headFor(63)
   expect(move(0, -34, 69)).toBe(33)
@@ -371,7 +372,7 @@ test('the panel’s own move ends, and the person’s scrolling goes first', () 
   headFor(500)
   let at = 34
   for (let i = 0; i < 12; i++) at = move(0, -at, 69)
-  expect(at).toBe(0)
+  expect(at).toBe(34)
   leaveLibrary()
 })
 
