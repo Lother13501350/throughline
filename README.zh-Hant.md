@@ -12,6 +12,8 @@
 給 Claude Code 用的開源技能，從零開始做品牌和產品影片：<br>
 一個只適合你產品的構想、真實素材、用程式寫的動態、配樂、音效，最後輸出 1080p60 正式版。
 
+<a href="https://lother13501350.github.io/try-throughline/"><img src="docs/try.zh-Hant.webp" height="64" alt="在這裡試玩"></a>
+
 [![Stars](https://img.shields.io/github/stars/Lother13501350/throughline?style=flat-square&labelColor=0C0C0E&color=FF4A1C)](https://github.com/Lother13501350/throughline)
 [![Release](https://img.shields.io/github/v/release/Lother13501350/throughline?style=flat-square&labelColor=0C0C0E&color=FF4A1C)](https://github.com/Lother13501350/throughline/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/Lother13501350/throughline/ci.yml?branch=main&style=flat-square&label=CI&labelColor=0C0C0E)](https://github.com/Lother13501350/throughline/actions/workflows/ci.yml)

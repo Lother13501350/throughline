@@ -12,6 +12,8 @@
 An open-source skill for Claude Code that makes brand and product films from scratch:<br>
 one idea only your product could have, real footage, motion written in code, music, sound, and a 1080p60 final.
 
+<a href="https://lother13501350.github.io/try-throughline/"><img src="docs/try.webp" height="64" alt="Try it here"></a>
+
 [![Stars](https://img.shields.io/github/stars/Lother13501350/throughline?style=flat-square&labelColor=0C0C0E&color=FF4A1C)](https://github.com/Lother13501350/throughline)
 [![Release](https://img.shields.io/github/v/release/Lother13501350/throughline?style=flat-square&labelColor=0C0C0E&color=FF4A1C)](https://github.com/Lother13501350/throughline/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/Lother13501350/throughline/ci.yml?branch=main&style=flat-square&label=CI&labelColor=0C0C0E)](https://github.com/Lother13501350/throughline/actions/workflows/ci.yml)

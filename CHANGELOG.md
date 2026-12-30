@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ## [Unreleased]
 
+### Added
+
+- [A film you can play with in your browser](https://lother13501350.github.io/try-throughline/), linked at the top of both
+  READMEs: move what is in it, turn one thing into a pizza, and send your version to somebody. Nothing to install.
+
 ### Fixed
 
 - The library in the side panel no longer jumps while you resize it. The covers you are looking at stay in sight when the wall
